@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UK mesh live</title>
 <meta name="claude:search" content="An animated live map of the MeshCore LoRa mesh radio network across the UK, built as a full-screen desktop dashboard. Glowing signal pulses travel along curved links and internet bridges between hilltop repeaters, companion radios and room servers, with ripples as each node hears a packet. It has node search, route tracing, an activity chart, busiest repeaters, a packet log, a mini-map and an ambient screensaver mode, all on a black map with teal coastlines and glowing teal repeaters; zoomed out, nodes show as a soft glow, a hex grid, dots or count bubbles.">
@@ -320,7 +321,15 @@ const QS=new URLSearchParams(location.search),EU=false;
 const inUK=([,,la,lo])=>la>=49.8&&la<=61&&lo>=-11&&lo<=2.1;
 async function getJSON(u){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.nodes)&&j.nodes.length>20)return j}}catch{}return null}
 let UKPL=null;
-if(!QS.has('sample')){LIVE=await getJSON('data/nodes-uk.json');
+// Claude desktop app: when installed with full access, fetch the newest nodes from GitHub with curl
+const IN_CLAUDE=typeof window.claude?.use==='function',NODES_URL='https://sonnysrage.github.io/mesh-live-map/data/nodes-uk.json';
+let DESK=null,DESK_LIVE=false;
+if(IN_CLAUDE)DESK=await Promise.race([window.claude.use('desktop').catch(()=>null),new Promise(r=>setTimeout(()=>r(null),2500))]);
+async function deskFetch(){try{if(!DESK?.childProcess||!DESK?.fs)return null;if(await DESK.permissions.state('full-access')!=='granted')return null;
+  const win=(await DESK.os.platform())==='win32',tmp=(await DESK.os.tmpdir())+(win?'\\':'/')+'uk-mesh-live-nodes.json';
+  const r=await DESK.childProcess.exec(`${win?'curl.exe':'curl'} -sL --max-time 25 -o "${tmp}" ${NODES_URL}`,{timeout:30000});if(r.code!==0)return null;
+  const j=JSON.parse(await DESK.fs.readFile(tmp,'utf8'));return Array.isArray(j.nodes)&&j.nodes.length>20?j:null}catch{return null}}
+if(!QS.has('sample')){LIVE=await deskFetch();if(LIVE)DESK_LIVE=true;else LIVE=await getJSON('data/nodes-uk.json');
   if(LIVE){try{const r=await fetch('data/places-uk.json');if(r.ok)UKPL=await r.json()}catch{}}}
 const UKONLY=!!LIVE&&!EU,HOME=UKONLY?'uk':'eu';
 
@@ -869,7 +878,7 @@ function frame(now){const rawDt=now-lastT;ftAvg=ftAvg*.95+Math.min(rawDt,200)*.0
 
 if(LIVE){
   if(UKONLY){document.querySelector('h1').textContent='UK mesh live';document.title='UK mesh live';const og=document.querySelector('#jump optgroup[label=Europe]');if(og)og.remove();const eo=document.querySelector('#jump option[value=eu]');if(eo)eo.remove();$('jump').value='uk'}}
-if(LIVE){const u=LIVE.updated?new Date(LIVE.updated):null;$('srcPill').textContent='Live nodes'+(u&&!isNaN(u)?' · updated '+u.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'');$('srcPill').style.cssText='color:#3ef0d0;border-color:rgba(62,240,208,.4)';
+if(LIVE){const u=LIVE.updated?new Date(LIVE.updated):null;$('srcPill').textContent=(IN_CLAUDE&&!DESK_LIVE?'Snapshot':'Live nodes')+(u&&!isNaN(u)?' · updated '+u.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'');$('srcPill').style.cssText='color:#3ef0d0;border-color:rgba(62,240,208,.4)';
   $('srcNote').innerHTML='Real UK node positions from the <a href="https://map.meshcore.io" style="color:inherit">MeshCore Map</a>, refreshed every 30 minutes. Town names from <a href="https://www.geonames.org" style="color:inherit">GeoNames</a>. Links are estimated from distance and the message traffic is simulated. Add <code>?sample</code> to the address to see the demo network.';
   document.querySelectorAll('#hud .s span')[2].textContent=(UKONLY?'UK':'Europe')+' mesh live · real nodes';$('fitBtn').title=UKONLY?'Fit the UK (F)':'Fit Europe (F)'}
 size();miniSize();drawRelays();
@@ -881,12 +890,26 @@ setTimeout(()=>sendDM(s0,nodes.find(n=>n.name=='Edinburgh').i,'Anyone hearing th
 setTimeout(()=>sendDM(nodes.find(n=>n.name=='Camden').i,nodes.find(n=>n.name=='Paris Centre').i,'Hello from across the Channel'),3600)}
 requestAnimationFrame(frame);
 // installable desktop app
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!IN_CLAUDE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(IN_CLAUDE){$('installBtn').hidden=true;$('fsBtn').hidden=!!DESK?.fs;
+  if(DESK?.fs){ // running as the installed app
+    const ic=document.createElement('canvas');ic.width=ic.height=256;const g=ic.getContext('2d'),gr=g.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,'#0d2a26');gr.addColorStop(1,'#000');g.fillStyle=gr;g.fillRect(0,0,256,256);
+    g.fillStyle='#3ef0d0';g.beginPath();g.arc(128,128,17,0,7);g.fill();g.strokeStyle='#3ef0d0';g.lineCap='round';g.lineWidth=11;
+    for(const [r,a] of [[49,.9],[85,.5]]){g.globalAlpha=a;for(const d of [-1,1]){g.beginPath();g.arc(128,128,r,d<0?Math.PI*.75:-Math.PI*.25,d<0?Math.PI*1.25:Math.PI*.25);g.stroke()}}
+    DESK.app.dock.setIcon(ic.toDataURL('image/png')).catch(()=>{});
+    DESK.window.setOptions({backgroundColor:'#000000',minWidth:900,minHeight:600}).catch(()=>{});
+    if(!DESK_LIVE&&LIVE){const b=document.createElement('button');b.type='button';b.textContent='Turn on live updates';b.title='Lets the app download the newest UK nodes every 30 minutes';b.style.cssText='border-color:rgba(62,240,208,.45);color:#3ef0d0';
+      b.onclick=async()=>{try{const st=await DESK.permissions.request(['full-access']);if(st['full-access']==='granted')location.reload();else if(st['full-access']==='denied')DESK.permissions.manage().catch(()=>{})}catch{}};
+      document.querySelector('.acts').prepend(b)}
+    if(DESK_LIVE)setInterval(async()=>{const j=await deskFetch();if(j&&j.updated!==LIVE.updated)location.reload()},30*60*1000)}
+  else if(DESK?.install){const st=await DESK.install.state().catch(()=>'unavailable');
+    if(st==='available'||(st==='installed'&&DESK.install.open)){const b=$('installBtn');b.hidden=false;b.textContent=st==='installed'?'Open app':'Install app';
+      b.onclick=async e=>{e.stopImmediatePropagation();const r=await(st==='installed'?DESK.install.open():DESK.install.request()).catch(()=>null);if(r==='installed')b.textContent='Open app'}}}}
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').hidden=false});
 const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches;
 if(standalone)$('installBtn').hidden=true;
-$('installBtn').addEventListener('click',async()=>{if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch{}deferredInstall=null;return}$('installHelp').showModal()});
+$('installBtn').addEventListener('click',async()=>{if(IN_CLAUDE)return;if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch{}deferredInstall=null;return}$('installHelp').showModal()});
 $('installClose').addEventListener('click',()=>$('installHelp').close());
 addEventListener('appinstalled',()=>{$('installBtn').hidden=true});
 if(QS.has('ambient'))setTimeout(()=>ambient(true),1200);
