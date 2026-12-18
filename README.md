@@ -1,14 +1,14 @@
 <div align="center">
 
-# 📡 Europe mesh live
+# 📡 UK mesh live
 
-**An animated, full-screen map of the MeshCore LoRa mesh across the UK and Europe, built to leave open on your desktop.**
+**An animated, full-screen map of the MeshCore LoRa mesh across the UK, built to leave open on your desktop.**
 
-Real node positions, glowing packet animations, route tracing and an ambient screensaver mode, all in one HTML file with no build step.
+Thousands of real nodes, glowing packet animations, town and city names, route tracing and an ambient screensaver mode, all in one HTML file with no build step.
 
-[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [All of Europe](https://sonnysrage.github.io/mesh-live-map/?europe) · [Demo network](https://sonnysrage.github.io/mesh-live-map/?sample) · [How it works](#how-it-works)
+[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [How it works](#how-it-works) · [Run your own](#-run-your-own-copy)
 
-![Europe mesh live, showing the whole of Europe](docs/screenshots/hero.jpg)
+![UK mesh live, showing the whole of the UK](docs/screenshots/hero.jpg)
 
 </div>
 
@@ -16,14 +16,15 @@ Real node positions, glowing packet animations, route tracing and an ambient scr
 
 ## ✨ Highlights
 
-<img src="docs/screenshots/pulses.gif" align="right" width="360" alt="Packets pulsing across the UK mesh">
+<img src="docs/screenshots/pulses.gif" align="right" width="300" alt="Packets pulsing across the UK mesh">
 
-- **Real nodes.** Repeaters, companions, room servers and sensors come from the public [MeshCore Map](https://map.meshcore.io), refreshed every 30 minutes.
+- **Real UK nodes.** Repeaters, companions, room servers and sensors across Great Britain, Northern Ireland and the Isle of Man come from the public [MeshCore Map](https://map.meshcore.io), refreshed every 30 minutes.
+- **Town and city names** appear as you zoom in, from the big cities at country level down to small towns up close.
 - **Signals you can watch.** Each packet is a glowing pulse that travels hop by hop, and every node ripples when it hears one.
 - **Four kinds of traffic**, each in its own colour: channel floods, direct messages, ACKs and adverts.
 - **Trace a route** between any two nodes and see the hops, distances and signal on each link.
-- **Ambient mode** fades the panels away, shows a big clock and slowly tours the busiest parts of Europe.
-- **Quick and light.** It's plain HTML, CSS and JavaScript on one canvas, with a static render cache, so it stays smooth with 10,000 or more nodes.
+- **Ambient mode** fades the panels away, shows a big clock and slowly tours the UK.
+- **Quick and light.** It's plain HTML, CSS and JavaScript on one canvas, and runs at a smooth frame rate with every UK node loaded.
 
 <br clear="right">
 
@@ -31,25 +32,23 @@ Real node positions, glowing packet animations, route tracing and an ambient scr
 
 ## 🖼️ Screenshots
 
-### The UK backbone
-Hilltop repeaters link the regions together, with direct messages (pink) and ACKs (green) travelling over them.
+### Town names as you zoom
+Cities show at country level, and towns appear as you zoom in. Every diamond is a real repeater.
 
-![UK view with glowing nodes and packet pulses](docs/screenshots/uk.jpg)
+![The North of England with town names and real repeaters](docs/screenshots/north.jpg)
+
+### London up close
+Zoom in far enough and every node gets its icon and real name.
+
+![London with real node names](docs/screenshots/london.jpg)
 
 ### Trace a route anywhere
 Click a node, pick a destination and press **Trace**. You get the hop list with SNR and distance for each link, and **Ping along this route** sends a packet down it.
 
-![Route trace from Leek to Edinburgh](docs/screenshots/trace.jpg)
+![A traced route across the North West](docs/screenshots/trace.jpg)
 
-### Zoom right in
-Zoomed in, nodes get full icons and names: diamonds for repeaters, circles for companions, squares for room servers and hexagons for sensors.
-
-![Leek and the Staffordshire Moorlands up close](docs/screenshots/leek.jpg)
-
-### Across the Channel
-A long radio link joins Canterbury to Calais, and dashed animated internet bridges join the regional meshes. This is how the demo network works; with live data, links are estimated from range, so there are no bridges.
-
-![The Channel crossing between Kent and Calais](docs/screenshots/channel.jpg)
+### Around Leek and the Staffordshire Moorlands
+![Leek and the Moorlands with real repeaters](docs/screenshots/leek.jpg)
 
 ### Four zoomed-out styles
 Pick **Glow**, **Hex grid**, **Dots** or **Bubbles** from the bottom bar. Here's the hex grid:
@@ -57,11 +56,9 @@ Pick **Glow**, **Hex grid**, **Dots** or **Bubbles** from the bottom bar. Here's
 ![Hex grid style over the UK](docs/screenshots/hex.jpg)
 
 ### Ambient mode
-Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clock and a ticker of the latest message appear, and the camera drifts around the map.
+Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clock and a ticker of the latest message appear, and the camera drifts around the UK.
 
-![Ambient mode with a large clock](docs/screenshots/ambient.jpg)
-
-> The screenshots show the built-in demo network. The live site shows real nodes once the data job has run.
+![Ambient mode over Northern Ireland](docs/screenshots/ambient.jpg)
 
 ---
 
@@ -69,8 +66,8 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 
 | | |
 | --- | --- |
-| 🔴 **Live node data** | Real node positions and types from map.meshcore.io, covering nodes heard in the last 30 days. The top bar shows a *Live nodes · updated HH:MM* tag. |
-| 🇬🇧 **UK first, Europe on demand** | The map opens on the UK and Ireland (about 4,000 nodes), which is quick on any computer. **Load all of Europe** in the top bar switches to around 30,000 nodes, and **Back to UK only** switches back. |
+| 🔴 **Live node data** | Real UK node positions and types from map.meshcore.io, covering nodes heard in the last 30 days. The top bar shows a *Live nodes · updated HH:MM* tag. |
+| 🏙️ **Town and city names** | About 2,600 places from GeoNames, shown in five size bands as you zoom. Toggle them with **Towns** in the bottom bar. |
 | 💫 **Packet animation** | Pulses with trails along curved links, ripples as nodes hear packets, and links that light up as they carry traffic. |
 | 🛰️ **MeshCore-style routing** | Channel messages flood a few hops. The first direct message floods to find a route; after that it follows the learned path, and an ACK comes back the same way. |
 | 🔍 **Search** | Press **/**, type a name, and the map flies to that node. |
@@ -79,7 +76,7 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 | 📈 **Live stats** | Packets per minute, activity chart for the last 2 minutes, busiest repeaters, longest route and average hops. |
 | 🧾 **Packet log** | Every message as it happens. Click one to fly to the node that sent it. |
 | 🗺️ **Mini-map** | Shows where you are. Click it to jump. |
-| 🌍 **Region jumps** | Europe, UK, Scotland, North of England, Leek & the Moorlands, Midlands, Wales, London, South West, Northern Ireland, Channel crossing, Benelux, France, Germany & Central, Nordics, Iberia, Italy. |
+| 🌍 **Region jumps** | Whole UK, Scotland, North of England, Leek & the Moorlands, Midlands, Wales, London, South West, Northern Ireland. |
 | 🎛️ **Filters** | Show or hide channel, direct, ACK and advert traffic. |
 | 🌙 **Ambient mode** | A screensaver tour with a big clock and message ticker. |
 | 💾 **Remembers your setup** | Speed, traffic level, filters and zoomed-out style are saved in your browser. |
@@ -91,7 +88,7 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 | --- | --- |
 | `Space` | Pause or play |
 | `/` | Search nodes |
-| `F` | Fit all of Europe |
+| `F` | Fit the whole UK |
 | `A` | Ambient mode |
 | `+` / `−` | Zoom |
 | `Esc` | Clear selection or leave ambient mode |
@@ -101,24 +98,22 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 ## ⚙️ How it works
 
 ```
- map.meshcore.io API ──► GitHub Action (every 30 min) ──► data/nodes.json ──► index.html on GitHub Pages
-                         scripts/fetch_nodes.py            (Europe, slimmed)     draws the map in your browser
+ map.meshcore.io API ──► GitHub Action (every 30 min) ──► data/nodes-uk.json ──► index.html on GitHub Pages
+                         scripts/fetch_nodes.py             (UK only, slimmed)     draws the map in your browser
 ```
 
 1. **`.github/workflows/update-nodes.yml`** runs every 30 minutes, and whenever the script or workflow changes.
-2. **`scripts/fetch_nodes.py`** downloads the public node list, keeps nodes in Europe that were heard in the last 30 days, and slims each one to `[name, type, lat, lon, last_heard]`. It writes two files: `data/nodes-uk.json` (UK and Ireland, loaded by default) and `data/nodes.json` (all of Europe). If the API is down, it keeps the previous files.
-3. The job commits the files only if they've changed, and GitHub Pages republishes the site.
-4. **`index.html`** loads the UK file, or the Europe file when the address ends in `?europe`. If neither has data, the page falls back to the built-in demo network.
+2. **`scripts/fetch_nodes.py`** downloads the public node list and keeps UK nodes heard in the last 30 days. It uses a UK bounding box, then drops anything inside the Republic of Ireland, France or Belgium. Each node is slimmed to `[name, type, lat, lon, last_heard]`. If the API is down, it keeps the previous file.
+3. The job commits **`data/nodes-uk.json`** only if it has changed, and GitHub Pages republishes the site.
+4. **`index.html`** loads that file, along with `data/places-uk.json` for town names. If there's no node data, the page falls back to a built-in demo network.
 
 ### What's real and what's simulated
 
 | | |
 | --- | --- |
 | ✅ **Real** | Node names, positions, types (companion, repeater, room server, sensor) and when each was last heard. |
-| 📐 **Estimated** | Links between nodes, based on distance: repeaters up to 35 km apart, and each companion to its 3 nearest repeaters. |
+| 📐 **Estimated** | Links between nodes, based on distance: each repeater to its 6 nearest repeaters within 35 km, and each companion to its 3 nearest repeaters. |
 | 🎲 **Simulated** | Message traffic, packet counts and signal figures. The public map doesn't publish real messages. |
-
-Add **`?sample`** to the address to see the demo network, which has about 500 nodes on real UK hills and around 31 European cities.
 
 ---
 
@@ -137,15 +132,17 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Opening the file directly with `file://` won't work, because the page has to fetch `land.json` and `data/nodes.json`.
+Opening the file directly with `file://` won't work, because the page has to fetch its data files.
 
 ### Tweak it
 
 | Setting | Where |
 | --- | --- |
-| Area covered, and how old a node can be | `BBOX`, `UK_BBOX` and `MAX_AGE_DAYS` in `scripts/fetch_nodes.py` |
+| Area covered, and how old a node can be | `BBOX` and `MAX_AGE_DAYS` in `scripts/fetch_nodes.py` |
+| Countries excluded from the box | `scripts/exclude_shapes.json` |
 | How often data refreshes | `cron` in `.github/workflows/update-nodes.yml` |
-| Link ranges in live mode | `RNG` in `index.html` (`rr` = repeater to repeater, `ro` = repeater to other) |
+| Link ranges | `RNG` in `index.html` (`rr` = repeater to repeater, `ro` = repeater to other) |
+| When town names appear | `PMIN` in `index.html` (zoom level for each size band) |
 | Colours | `--cyan`, `C` and `TCOL` in `index.html` |
 | Region jump list | `VIEWS` in `index.html`, plus the `<select id="jump">` options |
 
@@ -157,9 +154,10 @@ Opening the file directly with `file://` won't work, because the page has to fet
 | --- | --- |
 | `index.html` | The whole app, with no build step |
 | `land.json` | Coastlines and borders (Natural Earth, via world-atlas) |
-| `data/nodes-uk.json` | UK and Ireland nodes, loaded by default |
-| `data/nodes.json` | All of Europe, loaded by **Load all of Europe** |
+| `data/nodes-uk.json` | The latest UK nodes, written by the data job |
+| `data/places-uk.json` | UK town and city names with size bands (GeoNames) |
 | `scripts/fetch_nodes.py` | Fetches and slims the node list |
+| `scripts/exclude_shapes.json` | Republic of Ireland, France and Belgium outlines, used to trim the UK box |
 | `.github/workflows/update-nodes.yml` | Runs the fetch every 30 minutes |
 | `docs/screenshots/` | Images used in this README |
 
@@ -168,6 +166,7 @@ Opening the file directly with `file://` won't work, because the page has to fet
 ## 🙏 Credits
 
 - **Node data:** [MeshCore Map](https://map.meshcore.io) by recrof and the MeshCore community ([map.meshcore.dev](https://github.com/meshcore-dev/map.meshcore.dev), MIT licence). Please be kind to their API and keep the refresh at 30 minutes or longer.
+- **Town and city names:** [GeoNames](https://www.geonames.org/) (CC BY 4.0), via [all-the-cities](https://github.com/zeke/all-the-cities).
 - **Coastlines and borders:** [Natural Earth](https://www.naturalearthdata.com/), via [world-atlas](https://github.com/topojson/world-atlas).
 - **Fonts:** Sora and Inter from Google Fonts.
 

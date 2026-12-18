@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Europe mesh live</title>
-<meta name="claude:search" content="An animated live map of a MeshCore LoRa mesh radio network across the UK and Europe, built as a full-screen desktop dashboard. Glowing signal pulses travel along curved links and internet bridges between hilltop repeaters, companion radios and room servers, with ripples as each node hears a packet. It has node search, route tracing, an activity chart, busiest repeaters, a packet log, a mini-map and an ambient screensaver mode, all on a black map with teal coastlines and glowing teal repeaters; zoomed out, nodes show as a soft glow, a hex grid, dots or count bubbles.">
+<title>UK mesh live</title>
+<meta name="claude:search" content="An animated live map of the MeshCore LoRa mesh radio network across the UK, built as a full-screen desktop dashboard. Glowing signal pulses travel along curved links and internet bridges between hilltop repeaters, companion radios and room servers, with ripples as each node hears a packet. It has node search, route tracing, an activity chart, busiest repeaters, a packet log, a mini-map and an ambient screensaver mode, all on a black map with teal coastlines and glowing teal repeaters; zoomed out, nodes show as a soft glow, a hex grid, dots or count bubbles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -44,7 +44,7 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 <header class="top">
   <div class="brand">
     <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="3.5" fill="#3ef0d0"/><path d="M8 8a10 10 0 0 0 0 14M22 8a10 10 0 0 1 0 14" stroke="#3ef0d0" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/><path d="M4 4a15.5 15.5 0 0 0 0 22M26 4a15.5 15.5 0 0 1 0 22" stroke="#3ef0d0" stroke-width="2" fill="none" stroke-linecap="round" opacity=".35"/></svg>
-    <h1>Europe mesh live</h1><span class="pill" id="srcPill">Sample network</span>
+    <h1>UK mesh live</h1><span class="pill" id="srcPill">Sample network</span>
   </div>
   <div class="kpis">
     <span class="kpi"><span class="dot"></span><b id="kPpm">0</b>packets / min</span>
@@ -57,7 +57,6 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
     <span id="clock">--:--:--</span>
   </div>
   <div class="acts">
-    <button id="euBtn" type="button" hidden>Load all of Europe</button>
     <button id="ambBtn" type="button" title="Ambient mode (A)">Ambient</button>
     <button id="fsBtn" type="button" title="Fullscreen">Fullscreen</button>
   </div>
@@ -69,8 +68,6 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 #map.drag{cursor:grabbing}
 .fade{transition:opacity .6s,transform .6s}
 #app.amb .fade{opacity:0;pointer-events:none}
-#euBtn{border-color:rgba(62,240,208,.45);color:#3ef0d0}
-@media(max-width:700px){#euBtn{display:none}}
 #app.amb #panel{transform:translateX(30px)}
 .tl{position:absolute;top:16px;left:16px;width:min(340px,calc(100% - 32px));display:grid;gap:10px;z-index:3}
 .search{position:relative}
@@ -132,6 +129,7 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
     <label>Zoomed out <select id="zst"><option value="glow">Glow</option><option value="hex">Hex grid</option><option value="dots">Dots</option><option value="bubbles">Bubbles</option></select></label>
     <label><input id="tRings" type="checkbox">Range</label>
     <label><input id="tNames" type="checkbox" checked>Names</label>
+    <label><input id="tPlaces" type="checkbox" checked>Towns</label>
   </div>
   <canvas id="mini" class="glass fade" aria-label="Mini map, click to move there"></canvas>
   <div id="tip" class="glass"></div>
@@ -287,12 +285,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const app=$('app');
 // live node data (written by the GitHub Action into data/nodes.json); falls back to the sample network
 let LIVE=null;
-const QS=new URLSearchParams(location.search),EU=QS.has('europe');
+const QS=new URLSearchParams(location.search),EU=false;
 const inUK=([,,la,lo])=>la>=49.8&&la<=61&&lo>=-11&&lo<=2.1;
 async function getJSON(u){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.nodes)&&j.nodes.length>20)return j}}catch{}return null}
-if(!QS.has('sample')){
-  if(EU)LIVE=await getJSON('data/nodes.json');
-  else{LIVE=await getJSON('data/nodes-uk.json');if(!LIVE){const all=await getJSON('data/nodes.json');if(all)LIVE={...all,nodes:all.nodes.filter(inUK)}}}}
+let UKPL=null;
+if(!QS.has('sample')){LIVE=await getJSON('data/nodes-uk.json');
+  if(LIVE){try{const r=await fetch('data/places-uk.json');if(r.ok)UKPL=await r.json()}catch{}}}
 const UKONLY=!!LIVE&&!EU,HOME=UKONLY?'uk':'eu';
 
 const RAW=[
@@ -438,7 +436,7 @@ let T=0,paused=false,speed=1,rate=20,nextEvt=2,sel=null,trace=null,hover=null;
 const segs=[],rips=[],paths=new Map(),logs=[];
 const stats={pk:0,dm:0,hops:0,maxKm:0};
 const kinds={chan:true,dm:true,ack:true,adv:true};
-const shown={links:true,rings:false,names:true};let zstyle='glow';let clusters=[],clustered=new Set();
+const shown={links:true,rings:false,names:true,places:true};let zstyle='glow';let clusters=[],clustered=new Set();
 const HOP=.2,dur=(d,br)=>br?.7+d*.0006:.3+Math.min(d,20)*.02+d*.004;
 const NB=60,SPAN=2;let spark=new Array(NB).fill(0),sparkAt=0;
 const roll=()=>{const b=Math.floor(T/SPAN);while(sparkAt<b){spark.shift();spark.push(0);sparkAt++}};
@@ -469,7 +467,7 @@ const pathKm=p=>p.slice(1).reduce((s,n,k)=>s+edgeOf(p[k],n).d,0);
 
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const ends=nodes.filter(n=>!n.relay).map(n=>n.i),hubs=nodes.filter(n=>n.relay);
-const TXT=['Hello from across the Channel','Bridge looks solid tonight','Anyone up on the Roaches today?','Testing the new antenna','Signal check from the hill','Heading out at 6, back by dark','Copy that, came through clean','Fog rolling in over the tops','Solar node back online','Back at base','Who can hear me from the coast?','Good night all','New repeater going up this weekend','QSL? Running 22 dBm'];
+const TXT=['Anyone on the M6 corridor?','Solar repeater still up after the storm','Anyone up on the Roaches today?','Testing the new antenna','Signal check from the hill','Heading out at 6, back by dark','Copy that, came through clean','Fog rolling in over the tops','Solar node back online','Back at base','Who can hear me from the coast?','Good night all','New repeater going up this weekend','QSL? Running 22 dBm'];
 const via=p=>{const m=p.slice(1,-1).map(i=>nodes[i].name.replace(/ Rpt$/,''));return !m.length?'direct link':m.length>6?[...m.slice(0,3),'…',...m.slice(-2)].join(' › '):m.join(' › ')};
 const near=a=>{const A=nodes[a],c=[];around(A,j=>{if(j!==a&&!nodes[j].relay)c.push(j)});return c.sort((x,y)=>dist(A,nodes[x])-dist(A,nodes[y]))};
 const NOW=Date.now()/1000,activeEnds=LIVE?ends.filter(i=>NOW-nodes[i].seen<7*86400):ends,pickEnd=()=>pick(activeEnds.length>20?activeEnds:ends);
@@ -510,7 +508,21 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const LOCAL=new Set(['Leek Base','Cheddleton Walker','Rudyard Lake','Tittesworth','Longnor Weather','Camden','Croydon','Greenwich','Biddulph Room','Glasgow Room','London Room','Ben Nevis Weather','Newcastle NI']);
 const PLACES=[...CITIES.map(([n,la,lo])=>[n,la,lo,1]),['London',51.507,-0.128,1],['Leek',53.106,-2.024,2],
   ...SAMPLE_RAW.filter(r=>r[1]=='comp'&&!LOCAL.has(r[0])&&!/ (North|South|East|West|Centre)$/.test(r[0])).map(r=>[r[0],r[2],r[3],r[4]?1:2])]
-  .map(([name,la,lo,t])=>{const [x,y]=P(la,lo);return{name:name.toUpperCase(),x,y,t}});
+  .map(([name,la,lo,t])=>{const [x,y]=P(la,lo);return{name,x,y,t:t==1?1:3}});
+if(UKPL){PLACES.length=0;const TOP=['London','Birmingham','Manchester','Glasgow','Edinburgh','Cardiff','Belfast','Newcastle upon Tyne','Liverpool','Leeds','Bristol','Sheffield','Aberdeen','Inverness','Plymouth','Norwich','Southampton','Nottingham','Swansea','Dundee','Hull'];
+  for(const [name,la,lo,t] of UKPL){const [x,y]=P(la,lo),r=TOP.indexOf(name);PLACES.push({name,x,y,t:r>=0?Math.min(t,r<9?1:2):t,r:r>=0?r:99})}
+  PLACES.sort((a,b)=>a.r-b.r||a.t-b.t)}
+const PMIN={1:0,2:.6,3:1.6,4:3.6,5:7};
+function placeLabels(g){const PB=[];if(V.s<.16)return PB;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  for(const p of PLACES){if(V.s<PMIN[p.t])continue;const [x,y]=S(p.x,p.y);if(x<-60||x>cw+60||y<-20||y>ch+20)continue;
+    const big=p.t<=2||(p.t==3&&V.s<3),txt=big?p.name.toUpperCase():p.name;
+    g.font=big?(p.t==1?`600 ${V.s<1?11.5:12.5}px Inter,sans-serif`:'600 11px Inter,sans-serif'):'500 12px Inter,sans-serif';g.letterSpacing=big?'0.07em':'0px';
+    const w=g.measureText(txt).width;let ok=null;
+    for(const dy of [0,-17,17]){const box=[x-w/2-4,y+dy-8,x+w/2+4,y+dy+8];if(!PB.some(b=>!(box[2]<b[0]||box[0]>b[2]||box[3]<b[1]||box[1]>b[3]))){ok=[box,dy];break}}
+    if(!ok)continue;PB.push(ok[0]);const ty=y+ok[1];
+    g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=3.5;g.strokeText(txt,x,ty);
+    g.fillStyle=p.t==1?'rgba(205,225,232,.78)':p.t==2?'rgba(185,208,216,.66)':big?'rgba(170,195,205,.58)':'rgba(170,195,205,.6)';g.fillText(txt,x,ty)}
+  g.textAlign='start';g.textBaseline='alphabetic';g.letterSpacing='0px';return PB}
 const wantLabel=n=>LIVE?(V.s>14||(V.s>5&&n.relay)):(V.s>6||(V.s>2.4&&!n.relay));
 function drawIcon(g,n,x,y,z,f){const col=TCOL[n.type];g.shadowColor=col;g.shadowBlur=f>.05?f*20:0;g.fillStyle='#000';g.strokeStyle=col;g.lineWidth=1.8;
   if(n.relay){const r=(n.type=='hub'?8.5:7)*z+f*3;g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r*.8,y);g.lineTo(x,y+r);g.lineTo(x-r*.8,y);g.closePath();g.fill();g.stroke();g.fillStyle=col;g.beginPath();g.arc(x,y,1.8*z+.4,0,7);g.fill()}
@@ -518,7 +530,7 @@ function drawIcon(g,n,x,y,z,f){const col=TCOL[n.type];g.shadowColor=col;g.shadow
   else if(n.type=='sens'){const r=5.5*z+f*2;g.beginPath();for(let q=0;q<6;q++){const a=q*Math.PI/3;g.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}g.closePath();g.fill();g.stroke()}
   else{g.beginPath();g.arc(x,y,5*z+f*2.5,0,7);g.fill();g.stroke()}
   g.shadowBlur=0}
-const stc=document.createElement('canvas'),sg=stc.getContext('2d');let stKey='',landVer=0,stV=null,lastVk='',lastMove=0;
+const stc=document.createElement('canvas'),sg=stc.getContext('2d'),plc=document.createElement('canvas'),pg=plc.getContext('2d');let stKey='',landVer=0,stV=null,lastVk='',lastMove=0;
 function drawStatic(lite){const g=sg;if(stc.width!==cv.width||stc.height!==cv.height){stc.width=cv.width;stc.height=cv.height}
   g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#000';g.fillRect(0,0,cw,ch);
   {const km=[1,2,5,10,25,50,100,250,500].find(k=>k*V.s>=34)||500,step=km*V.s;
@@ -536,20 +548,24 @@ function drawStatic(lite){const g=sg;if(stc.width!==cv.width||stc.height!==cv.he
       g.globalAlpha=1;g.globalCompositeOperation='source-over'}
     const big=nodes.length>2000;for(const n of nodes){const [x,y]=S(n.x,n.y);if(x<-10||y<-10||x>cw+10||y>ch+10)continue;const r=(n.type=='hub'?2.4:n.relay?1.9:1.5)*(big&&V.s<.6?.75:1);
       g.fillStyle=n.relay?`rgba(62,240,208,${big&&V.s<.6?.5:.85})`:'rgba(233,243,250,.55)';g.beginPath();g.arc(x,y,r,0,7);g.fill()}}
+  if(plc.width!==stc.width||plc.height!==stc.height){plc.width=stc.width;plc.height=stc.height}
+  pg.setTransform(1,0,0,1,0,0);pg.clearRect(0,0,plc.width,plc.height);pg.setTransform(dpr,0,0,dpr,0,0);
+  const PB=shown.places?placeLabels(pg):[];
   if(V.s>=1.8){const z=Math.max(.42,Math.min(1,V.s/6)),vis=visNodes(),L=[];
     for(const vi of vis){const n=nodes[vi],[x,y]=S(n.x,n.y);if(x<-20||y<-20||x>cw+20||y>ch+20)continue;drawIcon(g,n,x,y,z,0);if(shown.names&&wantLabel(n))L.push([n,x,y])}
-    g.font='500 12px Inter,sans-serif';g.lineJoin='round';const ub=[];
+    g.font='500 12px Inter,sans-serif';g.lineJoin='round';const ub=PB;
     for(const [n,x,y] of L){const bw=n.name.length*6.6,bx=[x+8,y-8,x+16+bw,y+8];if(ub.some(b=>!(bx[2]<b[0]||bx[0]>b[2]||bx[3]<b[1]||bx[1]>b[3])))continue;ub.push(bx);
       const tx=x+10*z+4,ty=y+4;g.strokeStyle='rgba(0,0,0,.9)';g.lineWidth=4;g.strokeText(n.name,tx,ty);g.fillStyle='rgba(220,232,240,.82)';g.fillText(n.name,tx,ty)}}}
 function draw(now){
   const zo0=V.s<1.8,lite0=zo0&&(zstyle=='glow'||zstyle=='dots');
   const vk=V.x+'|'+V.y+'|'+V.s;if(vk!==lastVk){lastVk=vk;lastMove=now}
-  const key=[V.x,V.y,V.s,cw,ch,dpr,shown.links,shown.rings,shown.names,lite0?zstyle:'',landVer].join('|');
-  const sameLook=stV&&stV.look===[cw,ch,dpr,shown.links,shown.rings,shown.names,lite0?zstyle:'',landVer].join('|');
-  if(key!==stKey&&!(sameLook&&now-lastMove<160)){stKey=key;drawStatic(lite0);stV={x:V.x,y:V.y,s:V.s,look:[cw,ch,dpr,shown.links,shown.rings,shown.names,lite0?zstyle:'',landVer].join('|')}}
-  if(key===stKey){cx.setTransform(1,0,0,1,0,0);cx.drawImage(stc,0,0)}
-  else{const k=V.s/stV.s;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#000';cx.fillRect(0,0,cw,ch);
-    cx.drawImage(stc,0,0,stc.width,stc.height,-cw/2*k+(stV.x-V.x)*V.s+cw/2,-ch/2*k+(stV.y-V.y)*V.s+ch/2,cw*k,ch*k)}
+  const key=[V.x,V.y,V.s,cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|');
+  const sameLook=stV&&stV.look===[cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|');
+  if(key!==stKey&&!(sameLook&&now-lastMove<160)){stKey=key;drawStatic(lite0);stV={x:V.x,y:V.y,s:V.s,look:[cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|')}}
+  const blit=(src,bg)=>{if(key===stKey){cx.setTransform(1,0,0,1,0,0);cx.drawImage(src,0,0)}
+    else{const k=V.s/stV.s;cx.setTransform(dpr,0,0,dpr,0,0);if(bg){cx.fillStyle='#000';cx.fillRect(0,0,cw,ch)}
+      cx.drawImage(src,0,0,src.width,src.height,-cw/2*k+(stV.x-V.x)*V.s+cw/2,-ch/2*k+(stV.y-V.y)*V.s+ch/2,cw*k,ch*k)}};
+  blit(stc,true);
   cx.setTransform(dpr,0,0,dpr,0,0);
   if(false){
   {const km=[1,2,5,10,25,50,100,250,500].find(k=>k*V.s>=34)||500,step=km*V.s;
@@ -573,12 +589,6 @@ function draw(now){
   if(trace){cx.beginPath();for(let k=1;k<trace.length;k++){const e=edgeOf(trace[k-1],trace[k]),A=nodes[e.a],B=nodes[e.b];cx.moveTo(A.x,A.y);cx.quadraticCurveTo(e.cx,e.cy,B.x,B.y)}
     cx.strokeStyle='rgba(255,255,255,.14)';cx.lineWidth=8/V.s;cx.lineCap='round';cx.stroke();cx.setLineDash([7/V.s,9/V.s]);cx.lineDashOffset=-now/25/V.s;cx.strokeStyle='#fff';cx.lineWidth=2.2/V.s;cx.stroke();cx.setLineDash([])}
   cx.setTransform(dpr,0,0,dpr,0,0);
-  // basemap place labels
-  if(V.s>=.16&&(V.s<2.4||!shown.names)){cx.font='600 11px Inter,sans-serif';cx.textAlign='center';cx.letterSpacing='0.06em';const used=[];
-    for(const p of PLACES){if(p.t==2&&V.s<1.1)continue;const [x,y]=S(p.x,p.y);if(x<-50||x>cw+50||y<-20||y>ch+20)continue;
-      const w=cx.measureText(p.name).width,box=[x-w/2-4,y+6,x+w/2+4,y+22];if(used.some(b=>!(box[2]<b[0]||box[0]>b[2]||box[3]<b[1]||box[1]>b[3])))continue;used.push(box);
-      cx.fillStyle='rgba(160,190,200,.45)';cx.fillText(p.name,x,y+18)}
-    cx.textAlign='start';cx.letterSpacing='0px'}
   // clusters
   clusters=[];clustered=new Set();
   for(const i of flashN){const n=nodes[i];n.flash=Math.max(0,n.flash-.022);if(n.flash<=0)flashN.delete(i)}
@@ -617,6 +627,7 @@ function draw(now){
     cx.strokeStyle=C[r.kind];cx.globalAlpha=(1-k)**1.5*.9*rmul;cx.lineWidth=2*(1-k)+.5;cx.beginPath();cx.arc(x,y,(6+r.r*k)*z,0,7);cx.stroke();
     if(r.r>30){cx.globalAlpha=(1-k)*.45;cx.beginPath();cx.arc(x,y,(6+r.r*k*.55)*z,0,7);cx.stroke()}}
   cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+  blit(plc,false);cx.setTransform(dpr,0,0,dpr,0,0);
   // nodes
   const lbl=[];
   const zIcons=!zo;
@@ -762,7 +773,7 @@ $('play').addEventListener('click',togglePlay);
 $('speed').addEventListener('input',e=>{speed=+e.target.value;save()});
 $('rate').addEventListener('input',e=>{rate=+e.target.value;nextEvt=T+.5;save()});
 $('zst').addEventListener('change',e=>{zstyle=e.target.value;save()});
-for(const [id,k] of [['tLinks','links'],['tRings','rings'],['tNames','names']])$(id).addEventListener('change',e=>{shown[k]=e.target.checked;save()});
+for(const [id,k] of [['tLinks','links'],['tRings','rings'],['tNames','names'],['tPlaces','places']])$(id).addEventListener('change',e=>{shown[k]=e.target.checked;save()});
 $('jump').addEventListener('change',e=>view(e.target.value));
 $('fitBtn').addEventListener('click',()=>{$('jump').value=HOME;view(HOME)});
 const optList=sortedEnds.filter(n=>!n.relay);const opts=(optList.length>2500?optList.filter(n=>activeEnds.includes(n.i)).slice(0,2500):optList).map(n=>`<option value="${n.i}">${esc(n.name)}</option>`).join('');
@@ -794,7 +805,7 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||e.m
 // settings
 function save(){try{localStorage.setItem('eumesh:v3',JSON.stringify({speed,rate,shown,kinds,zstyle}))}catch{}}
 try{const s=JSON.parse(localStorage.getItem('eumesh:v3')||'null');if(s){speed=s.speed??1;rate=s.rate??20;Object.assign(shown,s.shown||{});Object.assign(kinds,s.kinds||{});
-  $('speed').value=speed;$('rate').value=rate;$('tLinks').checked=shown.links;$('tRings').checked=shown.rings;$('tNames').checked=shown.names;zstyle=s.zstyle||'glow';$('zst').value=zstyle;
+  $('speed').value=speed;$('rate').value=rate;$('tLinks').checked=shown.links;$('tRings').checked=shown.rings;$('tNames').checked=shown.names;$('tPlaces').checked=shown.places!==false;if(shown.places===undefined)shown.places=true;zstyle=s.zstyle||'glow';$('zst').value=zstyle;
   document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',kinds[b.dataset.k]))}}catch{}
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){speed=Math.min(speed,.5);$('speed').value=speed}
 
@@ -817,12 +828,10 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(tick%90==0)drawRelays();
   requestAnimationFrame(frame)}
 
-if(LIVE){const eb=$('euBtn');eb.hidden=false;eb.textContent=UKONLY?'Load all of Europe':'Back to UK only';
-  eb.title=UKONLY?'Loads about 30,000 nodes across Europe; heavier on slower computers':'Show only UK and Ireland nodes';
-  eb.addEventListener('click',()=>{eb.disabled=true;eb.textContent='Loading…';const u=new URL(location.href);if(UKONLY)u.searchParams.set('europe','');else u.searchParams.delete('europe');location.href=u.toString().replace('europe=','europe')});
+if(LIVE){
   if(UKONLY){document.querySelector('h1').textContent='UK mesh live';document.title='UK mesh live';const og=document.querySelector('#jump optgroup[label=Europe]');if(og)og.remove();const eo=document.querySelector('#jump option[value=eu]');if(eo)eo.remove();$('jump').value='uk'}}
 if(LIVE){const u=LIVE.updated?new Date(LIVE.updated):null;$('srcPill').textContent='Live nodes'+(u&&!isNaN(u)?' · updated '+u.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'');$('srcPill').style.cssText='color:#3ef0d0;border-color:rgba(62,240,208,.4)';
-  $('srcNote').innerHTML='Real node positions from the <a href="https://map.meshcore.io" style="color:inherit">MeshCore Map</a>, refreshed every 30 minutes. Links are estimated from distance and the message traffic is simulated. Add <code>?sample</code> to the address to see the demo network.';
+  $('srcNote').innerHTML='Real UK node positions from the <a href="https://map.meshcore.io" style="color:inherit">MeshCore Map</a>, refreshed every 30 minutes. Town names from <a href="https://www.geonames.org" style="color:inherit">GeoNames</a>. Links are estimated from distance and the message traffic is simulated. Add <code>?sample</code> to the address to see the demo network.';
   document.querySelectorAll('#hud .s span')[2].textContent=(UKONLY?'UK':'Europe')+' mesh live · real nodes';$('fitBtn').title=UKONLY?'Fit the UK (F)':'Fit Europe (F)'}
 size();miniSize();drawRelays();
 if(LIVE){for(let k=0;k<4;k++)setTimeout(randomEvent,400+k*700)}else{
