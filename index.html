@@ -506,11 +506,11 @@ function drawStatic(lite){const g=sg;if(stc.width!==cv.width||stc.height!==cv.he
   if(shown.links){g.beginPath();for(const e of edges){if(e.br)continue;const A=nodes[e.a],B=nodes[e.b];if(Math.max(A.x,B.x)<wx0||Math.min(A.x,B.x)>wx1||Math.max(A.y,B.y)<wy0||Math.min(A.y,B.y)>wy1)continue;g.moveTo(A.x,A.y);g.quadraticCurveTo(e.cx,e.cy,B.x,B.y)}
     g.strokeStyle=`rgba(62,240,208,${LIVE&&V.s<.6?.07:.11})`;g.lineWidth=1/V.s;g.stroke()}
   g.setTransform(dpr,0,0,dpr,0,0);
-  if(lite){if(zstyle=='glow'){g.globalCompositeOperation='lighter';const big=nodes.length>2000;
-      for(const n of nodes){const [x,y]=S(n.x,n.y);if(x<-40||y<-40||x>cw+40||y>ch+40)continue;const r=(n.relay?16:12)*(big?.75:1);g.globalAlpha=(n.relay?.22:.14)*(big?.6:1);g.drawImage(soft,x-r,y-r,r*2,r*2)}
+  if(lite){if(zstyle=='glow'){g.globalCompositeOperation='lighter';const big=nodes.length>2000,dens=Math.min(1,Math.sqrt(1500/nodes.length)),gz=Math.min(1,.5+V.s*.6);
+      for(const n of nodes){const [x,y]=S(n.x,n.y);if(x<-40||y<-40||x>cw+40||y>ch+40)continue;const r=(n.relay?16:12)*(big?.6*gz:1);g.globalAlpha=(n.relay?.22:.14)*(big?dens*1.4/gz:1);g.drawImage(soft,x-r,y-r,r*2,r*2)}
       g.globalAlpha=1;g.globalCompositeOperation='source-over'}
-    for(const n of nodes){const [x,y]=S(n.x,n.y);if(x<-10||y<-10||x>cw+10||y>ch+10)continue;const r=n.type=='hub'?2.4:n.relay?1.9:1.5;
-      g.fillStyle=n.relay?'rgba(62,240,208,.85)':'rgba(233,243,250,.55)';g.beginPath();g.arc(x,y,r,0,7);g.fill()}}}
+    const big=nodes.length>2000;for(const n of nodes){const [x,y]=S(n.x,n.y);if(x<-10||y<-10||x>cw+10||y>ch+10)continue;const r=(n.type=='hub'?2.4:n.relay?1.9:1.5)*(big&&V.s<.6?.75:1);
+      g.fillStyle=n.relay?`rgba(62,240,208,${big&&V.s<.6?.5:.85})`:'rgba(233,243,250,.55)';g.beginPath();g.arc(x,y,r,0,7);g.fill()}}}
 function draw(now){
   const zo0=V.s<1.8,lite0=zo0&&(zstyle=='glow'||zstyle=='dots');
   const key=[V.x,V.y,V.s,cw,ch,dpr,shown.links,shown.rings,lite0?zstyle:'',landVer].join('|');if(key!==stKey){stKey=key;drawStatic(lite0)}
