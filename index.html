@@ -823,7 +823,7 @@ if(LIVE){const eb=$('euBtn');eb.hidden=false;eb.textContent=UKONLY?'Load all of 
   if(UKONLY){document.querySelector('h1').textContent='UK mesh live';document.title='UK mesh live';const og=document.querySelector('#jump optgroup[label=Europe]');if(og)og.remove();const eo=document.querySelector('#jump option[value=eu]');if(eo)eo.remove();$('jump').value='uk'}}
 if(LIVE){const u=LIVE.updated?new Date(LIVE.updated):null;$('srcPill').textContent='Live nodes'+(u&&!isNaN(u)?' · updated '+u.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'');$('srcPill').style.cssText='color:#3ef0d0;border-color:rgba(62,240,208,.4)';
   $('srcNote').innerHTML='Real node positions from the <a href="https://map.meshcore.io" style="color:inherit">MeshCore Map</a>, refreshed every 30 minutes. Links are estimated from distance and the message traffic is simulated. Add <code>?sample</code> to the address to see the demo network.';
-  document.querySelectorAll('#hud .s span')[2].textContent='Europe mesh live · real nodes'}
+  document.querySelectorAll('#hud .s span')[2].textContent=(UKONLY?'UK':'Europe')+' mesh live · real nodes';$('fitBtn').title=UKONLY?'Fit the UK (F)':'Fit Europe (F)'}
 size();miniSize();drawRelays();
 if(LIVE){for(let k=0;k<4;k++)setTimeout(randomEvent,400+k*700)}else{
 const s0=nodes.find(n=>n.name=='Leek Base').i;
