@@ -6,7 +6,7 @@
 
 Thousands of real nodes, glowing packet animations, town and city names, route tracing and an ambient screensaver mode, all in one HTML file with no build step.
 
-[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [How it works](#how-it-works) · [Run your own](#-run-your-own-copy)
+[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [Install as a desktop app](#-install-as-a-desktop-app) · [How it works](#how-it-works) · [Run your own](#-run-your-own-copy)
 
 ![UK mesh live, showing the whole of the UK](docs/screenshots/hero.jpg)
 
@@ -27,6 +27,18 @@ Thousands of real nodes, glowing packet animations, town and city names, route t
 - **Quick and light.** It's plain HTML, CSS and JavaScript on one canvas, and runs at a smooth frame rate with every UK node loaded.
 
 <br clear="right">
+
+---
+
+## 🖥️ Install as a desktop app
+
+The map installs as a proper app on Windows, macOS, Linux and ChromeOS, with its own window, a Start menu or Dock entry and a taskbar icon. It still updates itself, with fresh nodes every 30 minutes.
+
+1. Open the [live map](https://sonnysrage.github.io/mesh-live-map/) in **Chrome** or **Edge**.
+2. Click **Install app** in the top bar, or the install icon at the right of the address bar.
+3. Click **Install**.
+
+To go straight into the screensaver tour, right-click the app's taskbar icon and choose **Ambient mode**. If it was offline at the last launch, it opens with the last nodes it downloaded.
 
 ---
 
@@ -80,6 +92,7 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 | 🎛️ **Filters** | Show or hide channel, direct, ACK and advert traffic. |
 | 🌙 **Ambient mode** | A screensaver tour with a big clock and message ticker. |
 | 💾 **Remembers your setup** | Speed, traffic level, filters and zoomed-out style are saved in your browser. |
+| 🖥️ **Desktop app** | Install it from Chrome or Edge for its own window and taskbar icon, with an **Ambient mode** shortcut. |
 | 📱 **Works on phones** | The panels stack under the map on small screens. |
 
 ### ⌨️ Keyboard shortcuts
@@ -153,6 +166,7 @@ Opening the file directly with `file://` won't work, because the page has to fet
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole app, with no build step |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Make the site installable as a desktop app, and let it open offline |
 | `land.json` | Coastlines and borders (Natural Earth, via world-atlas) |
 | `data/nodes-uk.json` | The latest UK nodes, written by the data job |
 | `data/places-uk.json` | UK town and city names with size bands (GeoNames) |
