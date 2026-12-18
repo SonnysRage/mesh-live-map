@@ -66,6 +66,11 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 #stage{position:relative;overflow:hidden;background:#000;touch-action:none}
 #map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 #map.drag{cursor:grabbing}
+#loader{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#000;color:var(--mute);font-size:14px;z-index:6;transition:opacity .6s}
+#loader.done{opacity:0;pointer-events:none}
+#loader .w1,#loader .w2{transform-origin:28px 28px;animation:ring 1.6s ease-out infinite}
+#loader .w2{animation-delay:.4s}
+@keyframes ring{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.1)}}
 .fade{transition:opacity .6s,transform .6s}
 #app.amb .fade{opacity:0;pointer-events:none}
 #app.amb #panel{transform:translateX(30px)}
@@ -88,6 +93,7 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 </style>
 <main id="stage">
   <canvas id="map" aria-label="Animated map of the mesh network"></canvas>
+  <div id="loader" role="status"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="5" fill="#3ef0d0"/><circle class="w1" cx="28" cy="28" r="14" fill="none" stroke="#3ef0d0" stroke-width="2"/><circle class="w2" cx="28" cy="28" r="24" fill="none" stroke="#3ef0d0" stroke-width="2"/></svg><span id="loadTxt">Loading UK nodes…</span></div>
 
   <div class="tl fade">
     <div class="search">
@@ -282,8 +288,9 @@ const KL={chan:'Channel',dm:'Direct',ack:'ACK',adv:'Advert'};
 const TYPE={hub:'Backbone repeater',rpt:'Local repeater',comp:'Companion',room:'Room server',sens:'Sensor'};
 const TCOL={hub:'#3ef0d0',rpt:'#3ef0d0',comp:'#e9f3fa',room:'#ffb547',sens:'#a6ff5c'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const app=$('app');
+const app=$('app');setTimeout(()=>$('loader')?.classList.add('done'),5000);
 // live node data (written by the GitHub Action into data/nodes.json); falls back to the sample network
+const fetchLand=fetch('land.json').then(r=>r.json()).catch(()=>[]);
 let LIVE=null;
 const QS=new URLSearchParams(location.search),EU=false;
 const inUK=([,,la,lo])=>la>=49.8&&la<=61&&lo>=-11&&lo<=2.1;
@@ -360,7 +367,6 @@ if(!LIVE){let r=99;const rr=()=>(r=(r*16807)%2147483647)/2147483647,D=['N','E','
   RAW.push([c+' Centre','comp',+(la+(rr()-.5)*.04).toFixed(4),+(lo+(rr()-.5)*.06).toFixed(4)])}}
 const SAMPLE_RAW=RAW.slice();
 if(LIVE){RAW.length=0;const TM={1:'comp',2:'rpt',3:'room',4:'sens'};for(const [n,t,la,lo,u] of LIVE.nodes)if(typeof la=='number'&&typeof lo=='number')RAW.push([String(n||'Unnamed node').slice(0,48),TM[t]||'comp',la,lo,0,0,u||0])}
-const fetchLand=fetch('land.json').then(r=>r.json()).catch(()=>[]);
 
 const RE=6371,RAD=Math.PI/180,F0=52*RAD,L0=5*RAD,sF0=Math.sin(F0),cF0=Math.cos(F0);
 const P=(lat,lon)=>{const f=lat*RAD,l=lon*RAD-L0,cf=Math.cos(f),sf=Math.sin(f),k=Math.sqrt(2/(1+sF0*sf+cF0*cf*Math.cos(l)));return[RE*k*cf*Math.sin(l),-RE*k*(cF0*sf-sF0*cf*Math.cos(l))]};
@@ -402,7 +408,7 @@ const bez=(e,from,t)=>{const A=nodes[from],B=nodes[from==e.a?e.b:e.a],u=1-t;retu
 let land=new Path2D(),ukB=[1e9,1e9,-1e9,-1e9];
 for(const n of nodes)ukB=[Math.min(ukB[0],n.x),Math.min(ukB[1],n.y),Math.max(ukB[2],n.x),Math.max(ukB[3],n.y)];
 ukB=[ukB[0]-150,ukB[1]-120,ukB[2]+150,ukB[3]+120];
-fetchLand.then(rings=>{const p=new Path2D();for(const f of rings){for(let k=0;k<f.length;k+=2){const [x,y]=P(f[k],f[k+1]);k?p.lineTo(x,y):p.moveTo(x,y)}p.closePath()}land=p;landVer++;miniSize()});
+fetchLand.then(rings=>{setTimeout(()=>$('loader').classList.add('done'),250);const p=new Path2D();for(const f of rings){for(let k=0;k<f.length;k+=2){const [x,y]=P(f[k],f[k+1]);k?p.lineTo(x,y):p.moveTo(x,y)}p.closePath()}land=p;landVer++;miniSize()});
 const roads=new Path2D();
 [[[53.025,-2.175],[53.04,-2.12],[53.07,-2.06],[53.105,-2.023],[53.14,-1.98],[53.19,-1.95],[53.225,-1.96],[53.258,-1.912]],
  [[53.105,-2.023],[53.15,-2.08],[53.2,-2.11],[53.259,-2.125]],[[53.163,-2.212],[53.19,-2.12],[53.226,-2.03],[53.258,-1.912]],
