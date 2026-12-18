@@ -417,12 +417,12 @@ const S=(x,y)=>[(x-V.x)*V.s+cw/2,(y-V.y)*V.s+ch/2];
 const W=(sx,sy)=>[(sx-cw/2)/V.s+V.x,(sy-ch/2)/V.s+V.y];
 const wide=()=>innerWidth>900;
 const VIEWS={eu:[50.5,8,3300],channel:[51.1,1.4,160],benelux:[51.6,4.6,320],fr:[46.6,2.4,1100],de:[50.2,12.5,1000],nordic:[59.5,15,1250],iberia:[40.5,-4,1000],it:[43.6,11,950],uk:[54.6,-3.6,980],scot:[56.9,-4.3,430],north:[54.1,-2.0,250],leek:[53.13,-2.02,45],mid:[52.6,-1.7,200],wales:[52.4,-3.7,260],london:[51.45,-0.1,90],sw:[50.7,-3.9,230],ni:[54.65,-6.4,160]};
-function frameFor(x,y,span){const pw=wide()?400:0,top=wide()?70:16,bot=wide()?90:80,aw=cw-pw-(wide()&&cw-pw>700?360:0)*0,ah=ch-top-bot;
+function frameFor(x,y,span){const pw=wide()&&!app.classList.contains('amb')?400:0,top=wide()?70:16,bot=wide()?90:80,aw=cw-pw-(wide()&&cw-pw>700?360:0)*0,ah=ch-top-bot;
   const s=Math.min((cw-pw-40)/span,ah/span),sx=(cw-pw)/2,sy=top+ah/2;return{x:x-(sx-cw/2)/s,y:y-(sy-ch/2)/s,s}}
 function fly(t,dur=1.4){F={x0:V.x,y0:V.y,s0:V.s,...t,t0:performance.now(),dur:dur*1000}}
 function view(k,dur){const [la,lo,span]=VIEWS[k],[x,y]=P(la,lo);const t=frameFor(x,y,span);if(dur===0)Object.assign(V,t);else fly(t,dur)}
 function flyNode(n,zoom){const pw=wide()?400:0;const s=zoom||Math.max(V.s,n.type=='hub'?3:8);fly({x:n.x+(pw/2)/s,y:n.y,s})}
-function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=cw*dpr;cv.height=ch*dpr;
+function size(){const r=cv.getBoundingClientRect();dpr=Math.min(dprCap,devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=cw*dpr;cv.height=ch*dpr;
   vign=null;app.classList.toggle('wide',wide());if(!size.done){view(HOME,0);size.done=1}}
 const ro=new ResizeObserver(size);ro.observe(cv);
 
@@ -531,7 +531,9 @@ function drawIcon(g,n,x,y,z,f){const col=TCOL[n.type];g.shadowColor=col;g.shadow
   else{g.beginPath();g.arc(x,y,5*z+f*2.5,0,7);g.fill();g.stroke()}
   g.shadowBlur=0}
 const stc=document.createElement('canvas'),sg=stc.getContext('2d'),plc=document.createElement('canvas'),pg=plc.getContext('2d');let stKey='',landVer=0,stV=null,lastVk='',lastMove=0;
-function drawStatic(lite){const g=sg;if(stc.width!==cv.width||stc.height!==cv.height){stc.width=cv.width;stc.height=cv.height}
+const OV=220;let lastRender=0;
+function drawStatic(lite){const cw0=cw,ch0=ch;cw+=2*OV;ch+=2*OV;try{drawStatic0(lite)}finally{cw=cw0;ch=ch0}}
+function drawStatic0(lite){const g=sg;const SW=Math.round(cw*dpr),SH=Math.round(ch*dpr);if(stc.width!==SW||stc.height!==SH){stc.width=SW;stc.height=SH}
   g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#000';g.fillRect(0,0,cw,ch);
   {const km=[1,2,5,10,25,50,100,250,500].find(k=>k*V.s>=34)||500,step=km*V.s;
   if(step>12){g.fillStyle='rgba(255,255,255,.07)';const [ox,oy]=S(0,0);for(let x=((ox%step)+step)%step;x<cw;x+=step)for(let y=((oy%step)+step)%step;y<ch;y+=step)g.fillRect(x-.75,y-.75,1.5,1.5)}}
@@ -561,10 +563,13 @@ function draw(now){
   const vk=V.x+'|'+V.y+'|'+V.s;if(vk!==lastVk){lastVk=vk;lastMove=now}
   const key=[V.x,V.y,V.s,cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|');
   const sameLook=stV&&stV.look===[cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|');
-  if(key!==stKey&&!(sameLook&&now-lastMove<160)){stKey=key;drawStatic(lite0);stV={x:V.x,y:V.y,s:V.s,look:[cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|')}}
-  const blit=(src,bg)=>{if(key===stKey){cx.setTransform(1,0,0,1,0,0);cx.drawImage(src,0,0)}
+  let need=key!==stKey;
+  if(need&&sameLook&&now-lastMove<160){const k=V.s/stV.s,l=cw/2+(stV.x-V.x)*V.s-(cw/2+OV)*k,t=ch/2+(stV.y-V.y)*V.s-(ch/2+OV)*k,r=l+(cw+2*OV)*k,b=t+(ch+2*OV)*k;
+    need=!(l<=0&&t<=0&&r>=cw&&b>=ch)||((k<.8||k>1.3)&&now-lastRender>140)}
+  if(need){stKey=key;lastRender=now;drawStatic(lite0);stV={x:V.x,y:V.y,s:V.s,look:[cw,ch,dpr,shown.links,shown.rings,shown.names,shown.places,lite0?zstyle:'',landVer].join('|')}}
+  const blit=(src,bg)=>{if(key===stKey){cx.setTransform(1,0,0,1,0,0);cx.drawImage(src,-OV*dpr,-OV*dpr)}
     else{const k=V.s/stV.s;cx.setTransform(dpr,0,0,dpr,0,0);if(bg){cx.fillStyle='#000';cx.fillRect(0,0,cw,ch)}
-      cx.drawImage(src,0,0,src.width,src.height,-cw/2*k+(stV.x-V.x)*V.s+cw/2,-ch/2*k+(stV.y-V.y)*V.s+ch/2,cw*k,ch*k)}};
+      cx.drawImage(src,0,0,src.width,src.height,cw/2+(stV.x-V.x)*V.s-(cw/2+OV)*k,ch/2+(stV.y-V.y)*V.s-(ch/2+OV)*k,(cw+2*OV)*k,(ch+2*OV)*k)}};
   blit(stc,true);
   cx.setTransform(dpr,0,0,dpr,0,0);
   if(false){
@@ -792,8 +797,9 @@ $('ambBtn').addEventListener('click',()=>ambient(!app.classList.contains('amb'))
 $('ambExit').addEventListener('click',()=>ambient(false));
 const UKV=['uk','scot','north','leek','mid','wales','london','sw','ni'];
 function tour(){const r=Math.random(),keys=Object.keys(VIEWS).filter(k=>k!='eu'&&(!UKONLY||UKV.includes(k)));
-  if(r<.2)view(HOME,3.5);else if(r<.6&&lastActive!=null){const n=nodes[lastActive];fly({x:n.x,y:n.y,s:1.5+Math.random()*2},3.2)}
-  else{const [la,lo,span]=VIEWS[pick(keys)],[x,y]=P(la,lo);fly({x,y,s:Math.min(cw,ch)/span},3.2)}}
+  const cl=t=>({...t,s:Math.max(V.s/2.2,Math.min(V.s*2.2,t.s))});
+  if(r<.2)view(HOME,6);else if(r<.6&&lastActive!=null){const n=nodes[lastActive];fly(cl({x:n.x,y:n.y,s:1.2+Math.random()*1.5}),6)}
+  else{const [la,lo,span]=VIEWS[pick(keys)],[x,y]=P(la,lo);fly(cl({x,y,s:Math.min(cw,ch)/span}),6)}}
 $('fsBtn').addEventListener('click',()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
 
 // keyboard
@@ -812,14 +818,17 @@ if(matchMedia('(prefers-reduced-motion: reduce)').matches){speed=Math.min(speed,
 // loop
 $('kNodes').textContent=$('hNodes').textContent=nodes.length;$('kRpt').textContent=hubs.length;const cnt=t=>nodes.filter(n=>n.type==t).length;$('kComp').textContent=cnt('comp');$('kRoom').textContent=cnt('room');$('kSens').textContent=cnt('sens');
 let lastT=performance.now(),tick=0;
-function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+let dprCap=2,slowT=0,ftAvg=16;
+function frame(now){const rawDt=now-lastT;ftAvg=ftAvg*.95+Math.min(rawDt,200)*.05;
+  if(ftAvg>26&&document.visibilityState==='visible'&&dpr>1){slowT+=rawDt;if(slowT>2000){dprCap=1;slowT=0;stKey='';size();miniSize()}}else slowT=0;
+  const dt=Math.min(.05,rawDt/1000);lastT=now;
   if(F){const k=Math.min(1,(now-F.t0)/F.dur),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2;V.x=lerp(F.x0,F.x,e);V.y=lerp(F.y0,F.y,e);V.s=Math.exp(lerp(Math.log(F.s0),Math.log(F.s),e));if(k>=1)F=null}
   if(!paused){T+=dt*speed;roll();
     if(rate>0&&T>=nextEvt){if(segs.length<(LIVE?1500:1e9))randomEvent();nextEvt=T+(60/rate)*(.5+Math.random())}
     for(const s of segs)if(!s.done&&T>=s.start+s.du){s.done=true;s.e.heat=Math.min(1,s.e.heat+.6);hotE.add(s.e);s.cb&&s.cb()}
     for(let i=segs.length-1;i>=0;i--)if(segs[i].done&&T>segs[i].start+segs[i].du+.7)segs.splice(i,1);
     for(let i=rips.length-1;i>=0;i--)if(T-rips[i].t>1.2)rips.splice(i,1)}
-  if(app.classList.contains('amb')&&now>ambNext){tour();ambNext=now+11000}
+  if(app.classList.contains('amb')&&now>ambNext){tour();ambNext=now+13000}
   draw(now);
   if(++tick%3==0)drawMini();
   if(tick%20==0){const ppm=spark.slice(-30).reduce((a,b)=>a+b,0);$('kPpm').textContent=$('hPpm').textContent=ppm;$('kDm').textContent=stats.dm;
