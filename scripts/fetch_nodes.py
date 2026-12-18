@@ -1,6 +1,6 @@
 """Fetch public MeshCore nodes from the MeshCore Map API and save a slim copy for the page.
 
-Writes data/nodes.json as:
+Writes data/nodes.json (Europe) and data/nodes-uk.json (UK and Ireland, the default view) as:
   {"updated": ISO time, "source": url, "count": n,
    "nodes": [[name, type, lat, lon, last_heard_epoch], ...]}
 type: 1 companion, 2 repeater, 3 room server, 4 sensor.
@@ -19,6 +19,8 @@ SHORT = {"pk": "public_key", "t": "type", "n": "adv_name", "la": "last_advert",
 BBOX = (-25.0, 34.0, 45.0, 72.0)          # lon_min, lat_min, lon_max, lat_max (Europe)
 MAX_AGE_DAYS = 30                          # drop nodes not heard for this long
 OUT = "data/nodes.json"
+OUT_UK = "data/nodes-uk.json"            # loaded by default; smaller and faster
+UK_BBOX = (-11.0, 49.8, 2.1, 61.0)        # UK and Ireland
 
 
 def get(url):
@@ -108,10 +110,13 @@ def main():
             print(f"{url}: kept {len(nodes)} nodes in Europe heard in the last {MAX_AGE_DAYS} days")
             if len(nodes) < 20:
                 continue
-            with open(OUT, "w", encoding="utf-8") as f:
-                json.dump({"updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                           "source": url, "count": len(nodes), "nodes": nodes},
-                          f, ensure_ascii=False, separators=(",", ":"))
+            stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            uk = [n for n in nodes if UK_BBOX[1] <= n[2] <= UK_BBOX[3] and UK_BBOX[0] <= n[3] <= UK_BBOX[2]]
+            for path, subset in ((OUT, nodes), (OUT_UK, uk)):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"updated": stamp, "source": url, "count": len(subset), "nodes": subset},
+                              f, ensure_ascii=False, separators=(",", ":"))
+            print(f"wrote {len(nodes)} Europe nodes and {len(uk)} UK and Ireland nodes")
             return 0
         except Exception as e:  # try the next source
             print(f"{url}: failed: {e}", file=sys.stderr)

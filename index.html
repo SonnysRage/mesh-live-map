@@ -37,7 +37,8 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 @keyframes blink{50%{opacity:.3}}
 .acts{display:flex;gap:8px;flex:none}
 #clock{font:600 18px Sora,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
-@media(max-width:1300px){.kpi.opt{display:none}}
+@media(max-width:1640px){.kpi.opt{display:none}}
+.kpi{flex:none}
 @media(max-width:700px){.kpis{display:none}.acts{margin-left:auto}.pill{display:none}}
 </style>
 <header class="top">
@@ -56,6 +57,7 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
     <span id="clock">--:--:--</span>
   </div>
   <div class="acts">
+    <button id="euBtn" type="button" hidden>Load all of Europe</button>
     <button id="ambBtn" type="button" title="Ambient mode (A)">Ambient</button>
     <button id="fsBtn" type="button" title="Fullscreen">Fullscreen</button>
   </div>
@@ -67,6 +69,8 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 #map.drag{cursor:grabbing}
 .fade{transition:opacity .6s,transform .6s}
 #app.amb .fade{opacity:0;pointer-events:none}
+#euBtn{border-color:rgba(62,240,208,.45);color:#3ef0d0}
+@media(max-width:700px){#euBtn{display:none}}
 #app.amb #panel{transform:translateX(30px)}
 .tl{position:absolute;top:16px;left:16px;width:min(340px,calc(100% - 32px));display:grid;gap:10px;z-index:3}
 .search{position:relative}
@@ -230,7 +234,7 @@ form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px
       <div>
         <h3>Shortcuts</h3>
         <div class="keys">
-          <kbd>Space</kbd><span>Pause or play</span><kbd>/</kbd><span>Search nodes</span><kbd>F</kbd><span>Fit all of Europe</span>
+          <kbd>Space</kbd><span>Pause or play</span><kbd>/</kbd><span>Search nodes</span><kbd>F</kbd><span>Fit the whole map</span>
           <kbd>A</kbd><span>Ambient mode</span><kbd>+ −</kbd><span>Zoom</span><kbd>Esc</kbd><span>Clear selection, leave ambient</span>
         </div>
       </div>
@@ -283,7 +287,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const app=$('app');
 // live node data (written by the GitHub Action into data/nodes.json); falls back to the sample network
 let LIVE=null;
-if(!new URLSearchParams(location.search).has('sample')){try{const r=await fetch('data/nodes.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.nodes)&&j.nodes.length>20)LIVE=j}}catch{}}
+const QS=new URLSearchParams(location.search),EU=QS.has('europe');
+const inUK=([,,la,lo])=>la>=49.8&&la<=61&&lo>=-11&&lo<=2.1;
+async function getJSON(u){try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.nodes)&&j.nodes.length>20)return j}}catch{}return null}
+if(!QS.has('sample')){
+  if(EU)LIVE=await getJSON('data/nodes.json');
+  else{LIVE=await getJSON('data/nodes-uk.json');if(!LIVE){const all=await getJSON('data/nodes.json');if(all)LIVE={...all,nodes:all.nodes.filter(inUK)}}}}
+const UKONLY=!!LIVE&&!EU,HOME=UKONLY?'uk':'eu';
 
 const RAW=[
 ['Leek Base','comp',53.099,-2.012,1],['St Edward\'s Rpt','rpt',53.108,-2.029],['The Roaches Rpt','hub',53.163,-1.995],
@@ -415,7 +425,7 @@ function fly(t,dur=1.4){F={x0:V.x,y0:V.y,s0:V.s,...t,t0:performance.now(),dur:du
 function view(k,dur){const [la,lo,span]=VIEWS[k],[x,y]=P(la,lo);const t=frameFor(x,y,span);if(dur===0)Object.assign(V,t);else fly(t,dur)}
 function flyNode(n,zoom){const pw=wide()?400:0;const s=zoom||Math.max(V.s,n.type=='hub'?3:8);fly({x:n.x+(pw/2)/s,y:n.y,s})}
 function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=cw*dpr;cv.height=ch*dpr;
-  vign=null;app.classList.toggle('wide',wide());if(!size.done){view('eu',0);size.done=1}}
+  vign=null;app.classList.toggle('wide',wide());if(!size.done){view(HOME,0);size.done=1}}
 const ro=new ResizeObserver(size);ro.observe(cv);
 
 // glow sprites
@@ -754,7 +764,7 @@ $('rate').addEventListener('input',e=>{rate=+e.target.value;nextEvt=T+.5;save()}
 $('zst').addEventListener('change',e=>{zstyle=e.target.value;save()});
 for(const [id,k] of [['tLinks','links'],['tRings','rings'],['tNames','names']])$(id).addEventListener('change',e=>{shown[k]=e.target.checked;save()});
 $('jump').addEventListener('change',e=>view(e.target.value));
-$('fitBtn').addEventListener('click',()=>{$('jump').value='eu';view('eu')});
+$('fitBtn').addEventListener('click',()=>{$('jump').value=HOME;view(HOME)});
 const optList=sortedEnds.filter(n=>!n.relay);const opts=(optList.length>2500?optList.filter(n=>activeEnds.includes(n.i)).slice(0,2500):optList).map(n=>`<option value="${n.i}">${esc(n.name)}</option>`).join('');
 $('from').innerHTML=opts;$('to').innerHTML='<option value="chan">Public channel</option>'+opts;
 if(!LIVE){$('from').value=String(nodes.find(n=>n.name=='Leek Base').i);$('to').value=String(nodes.find(n=>n.name=='Edinburgh').i)}
@@ -769,14 +779,15 @@ let ambNext=0;
 function ambient(on){app.classList.toggle('amb',on);if(on){ambNext=performance.now()+1500;$('hTick').textContent=''}}
 $('ambBtn').addEventListener('click',()=>ambient(!app.classList.contains('amb')));
 $('ambExit').addEventListener('click',()=>ambient(false));
-function tour(){const r=Math.random(),keys=Object.keys(VIEWS).filter(k=>k!='eu');
-  if(r<.2)view('eu',3.5);else if(r<.6&&lastActive!=null){const n=nodes[lastActive];fly({x:n.x,y:n.y,s:1.5+Math.random()*2},3.2)}
+const UKV=['uk','scot','north','leek','mid','wales','london','sw','ni'];
+function tour(){const r=Math.random(),keys=Object.keys(VIEWS).filter(k=>k!='eu'&&(!UKONLY||UKV.includes(k)));
+  if(r<.2)view(HOME,3.5);else if(r<.6&&lastActive!=null){const n=nodes[lastActive];fly({x:n.x,y:n.y,s:1.5+Math.random()*2},3.2)}
   else{const [la,lo,span]=VIEWS[pick(keys)],[x,y]=P(la,lo);fly({x,y,s:Math.min(cw,ch)/span},3.2)}}
 $('fsBtn').addEventListener('click',()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{})});
 
 // keyboard
 addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
-  const k=e.key;if(k==' '){e.preventDefault();togglePlay()}else if(k=='/'){e.preventDefault();q.focus()}else if(k=='f'||k=='F'){$('jump').value='eu';view('eu')}
+  const k=e.key;if(k==' '){e.preventDefault();togglePlay()}else if(k=='/'){e.preventDefault();q.focus()}else if(k=='f'||k=='F'){$('jump').value=HOME;view(HOME)}
   else if(k=='a'||k=='A'){ambient(!app.classList.contains('amb'))}else if(k=='+'||k=='='){F=null;zoomAt(1.35)}else if(k=='-'||k=='_'){F=null;zoomAt(1/1.35)}
   else if(k=='Escape'){if(app.classList.contains('amb'))ambient(false);else{sel=null;trace=null;renderNode()}}});
 
@@ -806,6 +817,10 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(tick%90==0)drawRelays();
   requestAnimationFrame(frame)}
 
+if(LIVE){const eb=$('euBtn');eb.hidden=false;eb.textContent=UKONLY?'Load all of Europe':'Back to UK only';
+  eb.title=UKONLY?'Loads about 30,000 nodes across Europe; heavier on slower computers':'Show only UK and Ireland nodes';
+  eb.addEventListener('click',()=>{eb.disabled=true;eb.textContent='Loading…';const u=new URL(location.href);if(UKONLY)u.searchParams.set('europe','');else u.searchParams.delete('europe');location.href=u.toString().replace('europe=','europe')});
+  if(UKONLY){document.querySelector('h1').textContent='UK mesh live';document.title='UK mesh live';const og=document.querySelector('#jump optgroup[label=Europe]');if(og)og.remove();const eo=document.querySelector('#jump option[value=eu]');if(eo)eo.remove();$('jump').value='uk'}}
 if(LIVE){const u=LIVE.updated?new Date(LIVE.updated):null;$('srcPill').textContent='Live nodes'+(u&&!isNaN(u)?' · updated '+u.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'');$('srcPill').style.cssText='color:#3ef0d0;border-color:rgba(62,240,208,.4)';
   $('srcNote').innerHTML='Real node positions from the <a href="https://map.meshcore.io" style="color:inherit">MeshCore Map</a>, refreshed every 30 minutes. Links are estimated from distance and the message traffic is simulated. Add <code>?sample</code> to the address to see the demo network.';
   document.querySelectorAll('#hud .s span')[2].textContent='Europe mesh live · real nodes'}

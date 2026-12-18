@@ -6,7 +6,7 @@
 
 Real node positions, glowing packet animations, route tracing and an ambient screensaver mode, all in one HTML file with no build step.
 
-[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [Demo network](https://sonnysrage.github.io/mesh-live-map/?sample) · [How it works](#how-it-works)
+[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [All of Europe](https://sonnysrage.github.io/mesh-live-map/?europe) · [Demo network](https://sonnysrage.github.io/mesh-live-map/?sample) · [How it works](#how-it-works)
 
 ![Europe mesh live, showing the whole of Europe](docs/screenshots/hero.jpg)
 
@@ -69,7 +69,8 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 
 | | |
 | --- | --- |
-| 🔴 **Live node data** | Real node positions and types from map.meshcore.io for Europe, covering nodes heard in the last 30 days. The top bar shows a *Live nodes · updated HH:MM* tag. |
+| 🔴 **Live node data** | Real node positions and types from map.meshcore.io, covering nodes heard in the last 30 days. The top bar shows a *Live nodes · updated HH:MM* tag. |
+| 🇬🇧 **UK first, Europe on demand** | The map opens on the UK and Ireland (about 4,000 nodes), which is quick on any computer. **Load all of Europe** in the top bar switches to around 30,000 nodes, and **Back to UK only** switches back. |
 | 💫 **Packet animation** | Pulses with trails along curved links, ripples as nodes hear packets, and links that light up as they carry traffic. |
 | 🛰️ **MeshCore-style routing** | Channel messages flood a few hops. The first direct message floods to find a route; after that it follows the learned path, and an ACK comes back the same way. |
 | 🔍 **Search** | Press **/**, type a name, and the map flies to that node. |
@@ -105,9 +106,9 @@ Press **A**, or click **Ambient** in the top bar. The panels fade out, a big clo
 ```
 
 1. **`.github/workflows/update-nodes.yml`** runs every 30 minutes, and whenever the script or workflow changes.
-2. **`scripts/fetch_nodes.py`** downloads the public node list, keeps nodes in Europe that were heard in the last 30 days, and slims each one to `[name, type, lat, lon, last_heard]`. If the API is down, it keeps the previous file.
-3. The job commits **`data/nodes.json`** only if it has changed, and GitHub Pages republishes the site.
-4. **`index.html`** loads that file. If it's empty or missing, the page falls back to the built-in demo network.
+2. **`scripts/fetch_nodes.py`** downloads the public node list, keeps nodes in Europe that were heard in the last 30 days, and slims each one to `[name, type, lat, lon, last_heard]`. It writes two files: `data/nodes-uk.json` (UK and Ireland, loaded by default) and `data/nodes.json` (all of Europe). If the API is down, it keeps the previous files.
+3. The job commits the files only if they've changed, and GitHub Pages republishes the site.
+4. **`index.html`** loads the UK file, or the Europe file when the address ends in `?europe`. If neither has data, the page falls back to the built-in demo network.
 
 ### What's real and what's simulated
 
@@ -142,7 +143,7 @@ Opening the file directly with `file://` won't work, because the page has to fet
 
 | Setting | Where |
 | --- | --- |
-| Area covered, and how old a node can be | `BBOX` and `MAX_AGE_DAYS` in `scripts/fetch_nodes.py` |
+| Area covered, and how old a node can be | `BBOX`, `UK_BBOX` and `MAX_AGE_DAYS` in `scripts/fetch_nodes.py` |
 | How often data refreshes | `cron` in `.github/workflows/update-nodes.yml` |
 | Link ranges in live mode | `RNG` in `index.html` (`rr` = repeater to repeater, `ro` = repeater to other) |
 | Colours | `--cyan`, `C` and `TCOL` in `index.html` |
@@ -156,7 +157,8 @@ Opening the file directly with `file://` won't work, because the page has to fet
 | --- | --- |
 | `index.html` | The whole app, with no build step |
 | `land.json` | Coastlines and borders (Natural Earth, via world-atlas) |
-| `data/nodes.json` | The latest nodes, written by the data job |
+| `data/nodes-uk.json` | UK and Ireland nodes, loaded by default |
+| `data/nodes.json` | All of Europe, loaded by **Load all of Europe** |
 | `scripts/fetch_nodes.py` | Fetches and slims the node list |
 | `.github/workflows/update-nodes.yml` | Runs the fetch every 30 minutes |
 | `docs/screenshots/` | Images used in this README |
