@@ -61,7 +61,7 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
     <span id="clock">--:--:--</span>
   </div>
   <div class="acts">
-    <button id="installBtn" type="button" hidden title="Install as a desktop app">Install app</button>
+    <button id="installBtn" type="button" title="Install as a desktop app">Install app</button>
     <button id="ambBtn" type="button" title="Ambient mode (A)">Ambient</button>
     <button id="fsBtn" type="button" title="Fullscreen">Fullscreen</button>
   </div>
@@ -79,6 +79,11 @@ select,input[type=text],input[type=search]{background:rgba(255,255,255,.04);bord
 .fade{transition:opacity .6s,transform .6s}
 #app.amb .fade{opacity:0;pointer-events:none}
 #installBtn{border-color:rgba(62,240,208,.45);color:#3ef0d0}
+#installHelp{background:#0c1013;color:var(--ink);border:1px solid var(--edge);border-radius:18px;padding:22px 24px;max-width:460px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#installHelp::backdrop{background:rgba(0,0,0,.6)}
+#installHelp h2{font-size:20px;margin-bottom:10px}
+#installHelp ol{padding-left:20px;display:grid;gap:8px;margin:12px 0}
+#installHelp button{margin-top:8px;border-color:rgba(62,240,208,.5);color:#3ef0d0}
 @media(max-width:700px){#installBtn{display:none}}
 @media(display-mode:standalone){#fsBtn{display:none}}
 #app.amb #panel{transform:translateX(30px)}
@@ -264,6 +269,17 @@ form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px
 #hud button{margin-top:16px;font-size:13px;min-height:36px;opacity:.6}
 #hud button:hover{opacity:1}
 </style>
+  <dialog id="installHelp" aria-labelledby="ihT">
+    <h2 id="ihT">Install UK mesh live</h2>
+    <p>Your browser hasn't offered the install yet. You can do it from the browser menu instead:</p>
+    <ol>
+      <li><b>Chrome:</b> click the install icon at the right-hand end of the address bar, or the <b>⋮</b> menu, then <b>Cast, save and share</b>, then <b>Install page as app</b>.</li>
+      <li><b>Edge:</b> click the <b>…</b> menu, then <b>Apps</b>, then <b>Install this site as an app</b>.</li>
+      <li><b>Safari on Mac:</b> <b>File</b>, then <b>Add to Dock</b>.</li>
+    </ol>
+    <p class="note">Firefox can't install sites as apps. Use Chrome or Edge for this.</p>
+    <button id="installClose" type="button">Got it</button>
+  </dialog>
   <div id="hud">
     <div class="t" id="hClock">--:--</div>
     <div class="s"><span><b id="hPpm">0</b> packets / min</span><span><b id="hNodes">0</b> nodes</span><span>Europe mesh live · sample network</span></div>
@@ -868,7 +884,10 @@ requestAnimationFrame(frame);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let deferredInstall=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').hidden=false});
-$('installBtn').addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch{}deferredInstall=null;$('installBtn').hidden=true});
+const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches;
+if(standalone)$('installBtn').hidden=true;
+$('installBtn').addEventListener('click',async()=>{if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch{}deferredInstall=null;return}$('installHelp').showModal()});
+$('installClose').addEventListener('click',()=>$('installHelp').close());
 addEventListener('appinstalled',()=>{$('installBtn').hidden=true});
 if(QS.has('ambient'))setTimeout(()=>ambient(true),1200);
 }
