@@ -6,7 +6,7 @@
 
 Thousands of real nodes, glowing packet animations, town and city names, route tracing and an ambient screensaver mode, all in one HTML file with no build step.
 
-[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [How to install it as a desktop app](#-install-as-a-desktop-app) · [How it works](#how-it-works) · [Run your own](#-run-your-own-copy)
+[**▶ Open the live map**](https://sonnysrage.github.io/mesh-live-map/) · [**🛰️ Eurowatch dashboard**](https://sonnysrage.github.io/mesh-live-map/eurowatch/) · [How to install it as a desktop app](#-install-as-a-desktop-app) · [How it works](#how-it-works) · [Run your own](#-run-your-own-copy)
 
 ![UK mesh live, showing the whole of the UK](docs/screenshots/hero.jpg)
 
@@ -27,6 +27,49 @@ Thousands of real nodes, glowing packet animations, town and city names, route t
 - **Quick and light.** It's plain HTML, CSS and JavaScript on one canvas, and runs at a smooth frame rate with every UK node loaded.
 
 <br clear="right">
+
+---
+
+## 🛰️ Eurowatch: UK and Europe situational awareness
+
+**[Open Eurowatch](https://sonnysrage.github.io/mesh-live-map/eurowatch/)** is a companion dashboard that lives in this repo at [`eurowatch/index.html`](eurowatch/index.html). It puts live public hazard, weather, security and infrastructure feeds for the UK and Europe on one map, alongside the MeshCore network from this project.
+
+![Eurowatch, showing the stat cards, layer list, map and active events](docs/screenshots/eurowatch.jpg)
+
+**What it shows**
+
+- **Headline cards** for England flood warnings, earthquakes in the last 24 hours, countries with FCDO "no travel" areas, the Kp index, the worst air quality, and MeshCore nodes heard in the last 24 hours.
+- **A layered map** you can switch on and off: earthquakes, flood warnings, weather warnings, major disasters, volcanoes, FCDO conflict and security advice, satellite fire detections, fire danger, burnt areas, animated rain radar, temperatures, wind gusts, air quality, pollen, UK Power Networks power cuts, and MeshCore repeaters and companions.
+- **Active events**: a slowly rotating globe and a list of the most serious alerts. Click an alert to fly to it.
+- **Conflict and security**: live FCDO travel advice for Europe, the Middle East and North Africa, grouped by advice level, with the latest updates.
+- **MeshCore network**: node counts by type, how many were heard recently, and the busiest areas, all read from this repo's `data/nodes-uk.json`.
+- **Local briefing**: search a town or UK postcode for the weather now and for the next 24 hours, air and pollen, nearby flood warnings, earthquakes within 300 km, the nearest MeshCore repeaters and aurora chances.
+- **Source status** for every feed, plus Slate, Warm grey and Light themes.
+
+**Data sources**
+
+| Layer | Source | Coverage |
+| --- | --- | --- |
+| Earthquakes | [EMSC](https://www.seismicportal.eu/) (USGS as backup) | Europe, the Mediterranean and Iceland, M2+, last 7 days |
+| Flood warnings | [Environment Agency](https://environment.data.gov.uk/flood-monitoring/doc/reference) | England only |
+| Weather warnings | [DWD](https://www.dwd.de/) and [Met Éireann](https://www.met.ie/) | Germany and Ireland. UK warnings link to the Met Office, because its feed can't be read from a web page. |
+| Conflict and security | [FCDO travel advice](https://www.gov.uk/foreign-travel-advice) (GOV.UK Content API) | 64 countries in Europe, the Middle East and North Africa |
+| Major disasters | [GDACS](https://www.gdacs.org/) | Europe and the Middle East, orange and red events |
+| Fire detections | [NASA GIBS](https://earthdata.nasa.gov/gibs) VIIRS | Yesterday's satellite passes |
+| Fire danger, burnt areas | [EFFIS / Copernicus](https://effis.jrc.ec.europa.eu/) | Europe and the Mediterranean |
+| Rain radar | [RainViewer](https://www.rainviewer.com/) | Most of Europe |
+| Weather, air quality, pollen | [Open-Meteo](https://open-meteo.com/) (Copernicus CAMS for air) | 70 cities, plus any place you search |
+| Space weather | [NOAA SWPC](https://www.swpc.noaa.gov/) | Global Kp index |
+| Power cuts | [UK Power Networks open data](https://ukpowernetworks.opendatasoft.com/) | London, the South East and the East of England |
+| MeshCore nodes | This repo's `data/nodes-uk.json` | UK nodes heard in the last 30 days |
+| Place search | [postcodes.io](https://postcodes.io/), [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api), [BigDataCloud](https://www.bigdatacloud.com/) | UK postcodes, and towns anywhere |
+| Basemap | Esri Dark Gray and Light Gray Canvas | Worldwide |
+
+**How it works.** Like the mesh map, it's one HTML file with no build step. Your browser fetches every feed directly, so there's no server, API key or backend. Each feed refreshes on its own timer, between every 2 minutes and every 6 hours. If a refresh fails, the last good data stays on the map and the feed shows as stale in **Source status**.
+
+**Not an emergency service.** Data can be delayed or incomplete. Always follow official warnings from the Met Office, the Environment Agency and the FCDO, and in an emergency call 999 (UK) or 112 (EU).
+
+> **Seeing an old version after an update?** GitHub Pages lets browsers keep a page for up to 10 minutes. Hard-refresh with **Ctrl + Shift + R** (**Cmd + Shift + R** on a Mac), or add `?v=2` to the end of the address.
 
 ---
 
@@ -166,6 +209,7 @@ Opening the file directly with `file://` won't work, because the page has to fet
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole app, with no build step |
+| `eurowatch/index.html` | The Eurowatch UK and Europe situational awareness dashboard, also a single file |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Make the site installable as a desktop app, and let it open offline |
 | `land.json` | Coastlines and borders (Natural Earth, via world-atlas) |
 | `data/nodes-uk.json` | The latest UK nodes, written by the data job |
@@ -182,6 +226,7 @@ Opening the file directly with `file://` won't work, because the page has to fet
 - **Node data:** [MeshCore Map](https://map.meshcore.io) by recrof and the MeshCore community ([map.meshcore.dev](https://github.com/meshcore-dev/map.meshcore.dev), MIT licence). Please be kind to their API and keep the refresh at 30 minutes or longer.
 - **Town and city names:** [GeoNames](https://www.geonames.org/) (CC BY 4.0), via [all-the-cities](https://github.com/zeke/all-the-cities).
 - **Coastlines and borders:** [Natural Earth](https://www.naturalearthdata.com/), via [world-atlas](https://github.com/topojson/world-atlas).
-- **Fonts:** Sora and Inter from Google Fonts.
+- **Fonts:** Sora and Inter from Google Fonts, plus IBM Plex Mono for Eurowatch.
+- **Eurowatch data:** EMSC, USGS, the Environment Agency, DWD, Met Éireann, the FCDO (GOV.UK), GDACS, NASA GIBS, EFFIS / Copernicus, RainViewer, Open-Meteo, Copernicus CAMS, NOAA SWPC, UK Power Networks, postcodes.io and BigDataCloud. Basemap © Esri, HERE, Garmin and OpenStreetMap contributors.
 
 Made for the MeshCore community. 📻
