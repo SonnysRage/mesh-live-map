@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-pal="slate">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EUROWATCH · UK and Europe situational awareness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#111213;--panel:#18191b;--panel2:#1f2023;--line:#2d2f33;--ink:#ececec;--mute:#9b9da2;--c1:#e8e8e8;--c3:#bdbdbd;--onc1:#111213;--mapf:grayscale(1) brightness(1.02);--red:#e5484d;--orange:#f08c2e;--yellow:#e8c547;--green:#3fb37f}
+[data-pal=warm]{--bg:#141210;--panel:#1b1916;--panel2:#23201c;--line:#34302a;--ink:#efe9e1;--mute:#a59d92;--c1:#e9dcc6;--c3:#c9bba4;--onc1:#141210;--mapf:grayscale(1) sepia(.25) brightness(1)}
+[data-pal=light]{color-scheme:light;--bg:#f4f4f3;--panel:#ffffff;--panel2:#f8f8f7;--line:#e1e1df;--ink:#1b1b1b;--mute:#666;--c1:#1b1b1b;--c3:#444;--onc1:#fff;--mapf:grayscale(1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:2px}a:hover{text-decoration-color:var(--ink)}
+button,input,select{font:inherit}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.hud{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{flex:none}
+header h1{font-size:20px}
+header h1 small{display:block;font-size:13px;font-weight:500;color:var(--mute);letter-spacing:0;margin-top:2px}
+#clock{font:500 14px "IBM Plex Mono",monospace;color:var(--mute);margin-left:auto}
+#find{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#find input,#pal{min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font-size:15px}
+#find input{width:min(230px,60vw)}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--c1)}
+.btn.pri{background:var(--c1);border-color:var(--c1);color:var(--onc1)}
+#tick{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);font-size:13px;padding:7px 0;color:var(--mute)}
+#tick div{display:inline-block;padding-left:100%;animation:crawl 150s linear infinite}
+#tick span{margin-right:40px}
+#tick i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+@keyframes crawl{to{transform:translateX(-100%)}}
+#figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;padding:16px 20px}
+.fig{padding:12px 16px}
+.fig b{display:block;font:600 26px/1.15 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.fig span{color:var(--mute);font-size:13px}
+</style>
+<header>
+  <div>
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="var(--c1)" stroke-width="2"/><ellipse cx="17" cy="17" rx="7" ry="15" fill="none" stroke="var(--c1)" stroke-width="1.5"/><path d="M2 17h30M5 9h24M5 25h24" stroke="var(--c1)" stroke-width="1.5"/></svg><h1>Eurowatch<small>UK and Europe situational awareness</small></h1></div>
+  </div>
+  <div id="clock" aria-label="Current UK time">--:--:-- GMT</div>
+  <form id="find">
+    <input id="q" type="search" placeholder="Town or postcode" aria-label="Search for a place">
+    <button class="btn pri" type="submit">Brief me</button>
+    <button class="btn" type="button" id="loc">Locate</button>
+    <select id="pal" aria-label="Theme"><option value="slate">Slate</option><option value="warm">Warm grey</option><option value="light">Light</option></select>
+  </form>
+</header>
+<div id="tick" aria-hidden="true"><div id="tickin"><span>Loading live feeds…</span></div></div>
+<div id="figs" aria-live="polite"></div>
+
+<style>
+#main{display:grid;grid-template-columns:230px minmax(0,1fr) 330px;gap:12px;padding:0 20px 20px;height:min(80vh,840px)}
+#layers{overflow-y:auto;padding:14px 16px}
+#side{display:flex;flex-direction:column;overflow:hidden}
+#layers h3,#side h3,.lab{font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin:16px 0 4px}
+#layers h3:first-child{margin-top:0}
+#layers label{display:flex;gap:9px;align-items:center;padding:5px 0;font-size:14px;cursor:pointer}
+#layers input{width:16px;height:16px;accent-color:var(--c1)}
+#layers small{color:var(--mute);font:12px "IBM Plex Mono",monospace;margin-left:auto}
+#mapwrap{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+#map{position:absolute;inset:0;background:var(--bg)}
+.base{filter:var(--mapf)}
+#hud-tl{position:absolute;left:10px;bottom:8px;z-index:500;font:12px "IBM Plex Mono",monospace;color:var(--mute);background:var(--panel);padding:2px 8px;border-radius:6px;border:1px solid var(--line);pointer-events:none}
+.pulse{position:relative;display:block;width:0;height:0}
+.pulse::before{content:"";position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--pc);animation:ping 2.6s ease-out infinite}
+@keyframes ping{from{transform:scale(.4);opacity:.9}to{transform:scale(1.8);opacity:0}}
+#holo{position:relative;flex:none;border-bottom:1px solid var(--line);display:grid;place-items:center;padding:6px 0 10px}
+#globe{width:210px;height:210px}
+#holo .lab{position:absolute;top:0;left:14px}
+#alist{overflow-y:auto;padding:10px 12px;flex:1}
+.al{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);padding:8px 10px;margin:0 0 6px;cursor:pointer;font-size:14px;line-height:1.35}
+.al:hover{border-color:var(--c1)}
+.al b{display:block;font-weight:600}
+.al span{color:var(--mute);font-size:13px}
+.lv4{border-left-color:var(--red)}.lv3{border-left-color:var(--orange)}.lv2{border-left-color:var(--yellow)}.lv1{border-left-color:var(--green)}
+.leaflet-container{font-family:Inter,system-ui,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.leaflet-popup-content{font-size:14px;line-height:1.45;margin:10px 12px}
+.leaflet-popup-content h4{margin:0 0 4px;font-size:14px;font-weight:700}
+.leaflet-container a.leaflet-popup-close-button{color:var(--mute)}
+.leaflet-control-attribution{background:var(--panel)!important;color:var(--mute)!important;opacity:.9}
+.leaflet-control-attribution a{color:var(--c1)!important}
+.leaflet-bar{border:1px solid var(--line)!important;border-radius:8px!important;overflow:hidden}
+.leaflet-bar a{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.lbl{background:none;border:0;box-shadow:none;color:#fff;font:600 11px Inter,sans-serif;text-shadow:0 0 2px #000,0 0 2px #000}
+.lbl::before{display:none}
+.m{color:var(--mute)}
+@media(max-width:1020px){#main{grid-template-columns:1fr;height:auto}#mapwrap{height:62vh;order:-1}#side{max-height:640px}}
+</style>
+<div id="main">
+  <aside id="layers" class="hud" aria-label="Map layers"></aside>
+  <div id="mapwrap">
+    <div id="map" role="application" aria-label="Map of UK and Europe"></div>
+    <div id="hud-tl">LAT --.--- LON --.--- · Z4</div>
+  </div>
+  <aside id="side" class="hud" aria-label="Alerts">
+    <div id="holo"><span class="lab">Active events</span><canvas id="globe" width="460" height="460" aria-label="Slowly rotating globe showing active events"></canvas></div>
+    <div id="alist"><p class="m">Loading feeds…</p></div>
+  </aside>
+</div>
+
+<style>
+section{padding:28px 20px;max-width:1280px;margin:0 auto}
+section h2{font-size:22px;margin-bottom:4px}
+section>p{color:var(--mute);margin:0 0 16px;max-width:75ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px}
+.card{padding:14px 16px}
+.card h3{font-size:12px;font-weight:600;margin-bottom:8px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.card .big{font:600 30px/1.1 Inter,sans-serif;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.card ul{margin:0;padding-left:18px;font-size:14px}
+.card li{margin-bottom:3px}
+.card p{margin:0 0 4px;font-size:14px}
+.lvl{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#111;margin-right:8px;vertical-align:1px}
+</style>
+<style>
+.bar{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar div{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+</style>
+<section id="mesh">
+  <h2>MeshCore network</h2>
+  <p>Live UK MeshCore nodes from your mesh-live-map data feed, which copies the official MeshCore map every 30 minutes. Repeaters are on the map by default. Switch on “Companions, rooms, sensors” in the layer list to see the rest. Teal means heard in the last 24 hours, darker teal within 7 days, and grey is older.</p>
+  <div id="meshs" class="grid"><div class="card hud"><p class="m">Loading MeshCore nodes…</p></div></div>
+</section>
+
+<section id="conflict">
+  <h2>Conflict and security</h2>
+  <p>Live UK Foreign Office (FCDO) travel advice for Europe, the Middle East and North Africa. The advice level reflects armed conflict, terrorism and unrest. Countries are shaded on the map under the “Conflict and security” layer, and the latest FCDO updates are listed first.</p>
+  <div id="fcdo" class="grid"><div class="card hud"><p class="m">Loading FCDO advice…</p></div></div>
+</section>
+
+<section id="local">
+  <h2>Local briefing</h2>
+  <p>Search for a town or UK postcode, or use your location, for the weather now and for the next 24 hours, air and pollen, nearby flood warnings, recent earthquakes nearby and aurora chances.</p>
+  <div id="brief" class="grid"><div class="card hud"><p class="m">No target selected. Try “Leek”, “ST13” or “Lyon”.</p></div></div>
+</section>
+
+<style>
+.src{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;align-items:start;padding:10px 12px;font-size:14px}
+.dot{width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--mute)}
+.ok .dot{background:var(--green)}.err .dot{background:var(--red)}.loading .dot,.part .dot{background:var(--yellow)}
+.src small{grid-column:2/4;color:var(--mute);font-size:13px}
+</style>
+<section id="status">
+  <h2>Source status</h2>
+  <p>Each feed is loaded directly by your browser. Green: live. Amber: partial or waiting. Red: the feed was down or refused the request.</p>
+  <div id="srcs" class="grid"></div>
+</section>
+
+<style>
+#about ul{margin:0;padding-left:20px;max-width:80ch;font-size:14px}
+#about li{margin-bottom:6px}
+footer{padding:18px 20px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);text-align:center}
+</style>
+<section id="about">
+  <h2>About this data</h2>
+  <ul>
+    <li><b>Live:</b> EMSC earthquakes (USGS backup), Environment Agency flood warnings, DWD (Germany) and Met Éireann weather warnings, EFFIS fire danger and burnt areas, NASA VIIRS fire detections, RainViewer radar, Open-Meteo weather, Copernicus air quality and pollen, GDACS disasters, FCDO travel advice, NOAA space weather, UK Power Networks power cuts.</li>
+    <li><b>UK weather warnings:</b> the Met Office and MeteoAlarm don’t allow web pages to read their warnings directly, so this page links to <a href="https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings">Met Office warnings</a> instead.</li>
+    <li><b>Partial coverage:</b> flood warnings cover England only (Scotland: <a href="https://floodline.sepa.org.uk/floodupdates/">SEPA</a>, Wales: <a href="https://flood-risk.naturalresources.wales/">NRW</a>). Power cuts cover London, the South East and East only, so elsewhere call 105. Volcanoes are a reference list.</li>
+    <li><b>Conflict layer:</b> shows official FCDO travel advice, not battlefield positions. For live front-line detail, use dedicated conflict trackers.</li>
+    <li>Data can be delayed or incomplete. Not an emergency service: call 999 (UK) or 112 (EU).</li>
+  </ul>
+</section>
+<footer>Basemap © Esri, HERE, Garmin, OpenStreetMap contributors · Borders: Natural Earth via world-atlas · Each feed is credited in Source status · Settings are saved in this browser only.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL={4:'#ff3b4e',3:'#ffa020',2:'#ffe14d',1:'#39ff9c'};
+const LVN={4:'RED',3:'ORANGE',2:'YELLOW',1:'GREEN'};
+const fmtT=d=>d?new Date(d).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const ago=d=>{const m=Math.round((Date.now()-new Date(d))/60000);return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const getT=async(u,t=25000)=>{const c=new AbortController(),k=setTimeout(()=>c.abort(),t);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}finally{clearTimeout(k)}};
+const getJ=async(u,t)=>JSON.parse(await getT(u,t));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let store={};try{store=JSON.parse(localStorage.getItem('eurowatch')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('eurowatch',JSON.stringify(store))}catch(e){}};
+
+/* ---------- clock + theme ---------- */
+setInterval(()=>{$('clock').textContent=new Date().toLocaleString('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' UK'},1000);
+const pal=$('pal');pal.value=['slate','warm','light'].includes(store.pal)?store.pal:'slate';document.documentElement.dataset.pal=pal.value;
+pal.onchange=()=>{document.documentElement.dataset.pal=pal.value;store.pal=pal.value;save();readCols();setBase()};
+
+/* ---------- map ---------- */
+const EUB=L.latLngBounds([[22,-40],[75,65]]);
+const map=L.map('map',{zoomControl:true,minZoom:3,maxBounds:L.latLngBounds([[5,-80],[82,110]]),maxBoundsViscosity:.8}).setView([51,10],4);
+new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+const esri=n=>`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
+const baseL=L.tileLayer(esri('World_Dark_Gray_Base'),{maxZoom:16,className:'base',attribution:'Esri, HERE, Garmin, © OpenStreetMap contributors'}).addTo(map),refL=L.tileLayer(esri('World_Dark_Gray_Reference'),{maxZoom:16,pane:'overlayPane',opacity:.85}).addTo(map);
+function setBase(){const lt=pal.value==='light';baseL.setUrl(esri(lt?'World_Light_Gray_Base':'World_Dark_Gray_Base'));refL.setUrl(esri(lt?'World_Light_Gray_Reference':'World_Dark_Gray_Reference'))}setBase();
+const hi=L.layerGroup().addTo(map);
+map.on('mousemove',e=>$('hud-tl').textContent=`LAT ${e.latlng.lat.toFixed(3)} LON ${e.latlng.lng.toFixed(3)} · Z${map.getZoom()}`);
+const pulse=(ll,lv,g)=>L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:`<span class="pulse" style="--pc:${COL[lv]}"></span>`,iconSize:[0,0]})}).addTo(g);
+
+/* ---------- sources ---------- */
+const S={};
+const src=(id,name,org,every,cover)=>S[id]={id,name,org,every,cover,state:'loading',note:''};
+src('quakes','Earthquakes','EMSC (USGS backup)','2 min','Europe, Mediterranean, Iceland, 7 days, M2+');
+src('floods','Flood warnings','Environment Agency','5 min','England');
+src('warn','Weather warnings','DWD, Met Éireann','10 min','Germany and Ireland (UK: Met Office link)');
+src('fcdo','Conflict and security','FCDO travel advice','6 h','Europe, Middle East, North Africa');
+src('fires','Fire detections','NASA GIBS VIIRS','daily','Global, yesterday’s satellite passes');
+src('effis','Fire danger and burnt areas','EFFIS / Copernicus','daily','Europe and Mediterranean');
+src('radar','Rain radar (animated)','RainViewer','5 min','Most of Europe');
+src('wx','Temperature and gusts','Open-Meteo','30 min','70 cities');
+src('aq','Air quality and pollen','Copernicus CAMS via Open-Meteo','60 min','70 cities');
+src('gdacs','Major disasters','GDACS (EU JRC / UN)','15 min','Europe and Middle East region');
+src('space','Space weather and aurora','NOAA SWPC','15 min','Global Kp index');
+src('power','Live power cuts','UK Power Networks','5 min','London, South East, East of England');
+src('mesh','MeshCore nodes','mesh-live-map (map.meshcore.io)','30 min','UK and Ireland nodes that have advertised a location');
+src('volc','Volcanoes','Reference list','static','12 monitored European volcanoes');
+function setS(id,state,note){Object.assign(S[id],{state,note,at:new Date()});if(state==='ok')S[id].ok=new Date();drawStatus();drawLayers()}
+function drawStatus(){$('srcs').innerHTML=Object.values(S).map(s=>`<div class="src hud ${s.state}"><span class="dot"></span><span><b>${esc(s.name)}</b> · ${esc(s.org)}</span><span class="m mono">${esc(s.every)}</span><small>${esc(s.cover)}${s.note?' · '+esc(s.note):''}${s.at?' · '+s.at.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):''}</small></div>`).join('')}
+
+/* ---------- layers ---------- */
+const LAY=[
+ ['Hazards',[['quakes','Earthquakes','quakes',1],['floods','Flood warnings','floods',1],['warn','Weather warnings','warn',1],['gdacs','Major disasters','gdacs',1],['volc','Volcanoes','volc',0]]],
+ ['Conflict',[['fcdo','Conflict and security','fcdo',1]]],
+ ['Fire',[['fires','Fire detections (24 h)','fires',1],['danger','Fire danger forecast','effis',0],['burnt','Burnt areas (7 days)','effis',0]]],
+ ['Weather and air',[['radar','Rain radar','radar',0],['temp','Temperatures','wx',0],['gust','Wind gusts','wx',0],['aq','Air quality','aq',0],['pollen','Pollen','aq',0]]],
+ ['Infrastructure',[['power','Power cuts (UKPN)','power',1]]],
+ ['MeshCore',[['meshR','Repeaters','mesh',1],['meshC','Companions, rooms, sensors','mesh',0]]]
+];
+const on=store.layers||{};const G={};
+const yday=new Date(Date.now()-864e5).toISOString().slice(0,10);
+const wms=(layers,o)=>L.tileLayer.wms('https://maps.effis.emergency.copernicus.eu/effis',{layers,format:'image/png',transparent:true,version:'1.1.1',opacity:o,bounds:EUB,attribution:'EFFIS © European Union'});
+LAY.forEach(([,ls])=>ls.forEach(([k])=>G[k]=L.layerGroup()));
+G.fires=L.tileLayer.wms('https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi',{layers:'VIIRS_NOAA20_Thermal_Anomalies_375m_All',format:'image/png',transparent:true,version:'1.1.1',time:yday,opacity:1,bounds:EUB,attribution:'NASA GIBS / FIRMS'});
+G.fires.on('tileerror',()=>S.fires.state==='loading'&&setS('fires','err','NASA GIBS did not respond'));
+G.danger=wms('mf010.fwi',.55);G.burnt=wms('modis.ba.poly.week',.85);
+G.fires.on('tileload',()=>S.fires.state!=='ok'&&setS('fires','ok','satellite tiles for '+yday));
+for(const k of['danger','burnt'])G[k].on('tileload',()=>S.effis.state!=='ok'&&setS('effis','ok','tiles loading')).on('tileerror',()=>S.effis.state==='loading'&&setS('effis','err','EFFIS map server did not respond'));
+LAY.forEach(([,ls])=>ls.forEach(([k,,,d])=>{if(on[k]??d)G[k].addTo(map)}));
+if(!map.hasLayer(G.fires))setS('fires','part','switch the layer on to load');
+if(!map.hasLayer(G.danger)&&!map.hasLayer(G.burnt))setS('effis','part','switch a fire layer on to load');
+function cnt(k){return G[k]&&G[k].getLayers?G[k].getLayers().filter(l=>l.options&&l.options.interactive!==false).length:''}
+function drawLayers(){$('layers').innerHTML=LAY.map(([h,ls])=>`<h3>${h}</h3>`+ls.map(([k,n,s])=>`<label><input type="checkbox" data-k="${k}" ${map.hasLayer(G[k])?'checked':''}> ${n}<small style="color:${S[s].state==='err'?'var(--red)':''}">${S[s].state==='err'?'down':S[s].state==='loading'?'…':(cnt(k)||'')}</small></label>`).join('')).join('')+`<h3>Key</h3><div class="m" style="font-size:14px;line-height:1.7"><span style="color:var(--red)">■</span> Red / severe / all travel<br><span style="color:var(--orange)">■</span> Orange / warning<br><span style="color:var(--yellow)">■</span> Yellow / alert<br><span style="color:#b9bcc2">●</span> Earthquake (size = magnitude)<br><span style="color:#e5484d">●</span> Fire detection<br><span style="color:#2dd4bf">●</span> MeshCore node (heard 24 h)</div>`}
+$('layers').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?G[k].addTo(map):map.removeLayer(G[k]);on[k]=e.target.checked;store.layers=on;save();if(k==='radar'&&e.target.checked&&!radarFrames.length)run('radar',loadRadar)});
+
+/* ---------- alerts, ticker, figures ---------- */
+const A={},F={};let ALL=[];
+function drawAlerts(){
+ ALL=Object.values(A).flat().sort((a,b)=>b.lv-a.lv||(b.t||0)-(a.t||0)).slice(0,80);
+ $('alist').innerHTML=ALL.length?ALL.map((a,i)=>`<button class="al lv${a.lv}" data-i="${i}"><b>${esc(a.title)}</b><span>${esc(a.sub)}</span></button>`).join(''):'<p class="m">No significant alerts right now.</p>';
+ $('tickin').innerHTML=(ALL.length?ALL.slice(0,25):[{lv:1,title:'No significant alerts'}]).map(a=>`<span><i style="background:${COL[a.lv]}"></i>${esc(a.title)}</span>`).join('');
+ drawFigs();
+}
+$('alist').onclick=e=>{const b=e.target.closest('.al');if(!b)return;const a=ALL[b.dataset.i];if(a.lat==null)return;map.flyTo([a.lat,a.lon],a.z||7);hi.clearLayers();pulse([a.lat,a.lon],a.lv,hi)};
+function drawFigs(){
+ const f=[['floods','England flood warnings'],['quakes','Earthquakes M3+ (24 h)'],['fcdo','Countries: FCDO “no travel” zones'],['kp','Kp index now'],['aqw','Worst air (EU AQI)'],['mesh','MeshCore nodes heard (24 h)']];
+ $('figs').innerHTML=f.map(([k,l])=>`<div class="fig hud"><b>${esc(F[k]??'—')}</b><span>${esc(F[k+'L']||l)}</span></div>`).join('');
+}
+
+/* ---------- earthquakes ---------- */
+let QUAKES=[];
+async function loadQuakes(){
+ const since=new Date(Date.now()-7*864e5).toISOString().slice(0,10);let list,note='';
+ try{const j=await getJ(`https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=800&minmag=2&minlat=30&maxlat=72&minlon=-32&maxlon=50&start=${since}`);
+  list=j.features.map(f=>({mag:+f.properties.mag,place:f.properties.flynn_region,t:new Date(f.properties.time),depth:f.properties.depth,lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],url:'https://www.seismicportal.eu/eventdetails.html?unid='+f.id}));
+ }catch(e){const j=await getJ('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson');
+  list=j.features.filter(f=>{const[x,y]=f.geometry.coordinates;return y>30&&y<72&&x>-32&&x<50}).map(f=>({mag:f.properties.mag,place:f.properties.place,t:new Date(f.properties.time),depth:f.geometry.coordinates[2],lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],url:f.properties.url}));note='EMSC unavailable, using USGS'}
+ QUAKES=list;G.quakes.clearLayers();
+ list.sort((a,b)=>a.mag-b.mag).forEach(q=>{const age=(Date.now()-q.t)/36e5,c=age<1?'#ff3b4e':age<24?'#ffa020':'#b9bcc2';
+  L.circleMarker([q.lat,q.lon],{radius:Math.max(3,q.mag**1.7),color:c,weight:1,fillColor:c,fillOpacity:age<24?.7:.3}).bindPopup(`<h4>M${q.mag.toFixed(1)} · ${esc(q.place)}</h4>${esc(fmtT(q.t))} (${esc(ago(q.t))})<br>Depth ${esc(Math.round(q.depth))} km<br><a href="${esc(q.url)}" target="_blank" rel="noopener">Event details</a>`).addTo(G.quakes);
+  if(q.mag>=4.5&&age<48)pulse([q.lat,q.lon],q.mag>=6?4:3,G.quakes)});
+ F.quakes=list.filter(q=>q.mag>=3&&Date.now()-q.t<864e5).length;
+ A.quakes=list.filter(q=>q.mag>=4.5&&Date.now()-q.t<2*864e5).map(q=>({lv:q.mag>=6?4:3,title:`M${q.mag.toFixed(1)} earthquake · ${q.place}`,sub:`EMSC · ${ago(q.t)}`,lat:q.lat,lon:q.lon,t:+q.t,z:6}));
+ setS('quakes','ok',`${list.length} in 7 days${note?' · '+note:''}`);drawAlerts();
+}
+
+/* ---------- EA floods ---------- */
+const areaCache={};let FLOODS=[];
+async function loadFloods(){
+ const items=(await getJ('https://environment.data.gov.uk/flood-monitoring/id/floods?min-severity=3')).items||[];
+ const need=[...new Set(items.map(i=>i.floodAreaID))].filter(id=>!areaCache[id]).slice(0,250);
+ for(let i=0;i<need.length;i+=8)await Promise.all(need.slice(i,i+8).map(id=>getJ('https://environment.data.gov.uk/flood-monitoring/id/floodAreas/'+encodeURIComponent(id)).then(r=>{const it=r.items;areaCache[id]={lat:it.lat,lon:it.long,poly:it.polygon}}).catch(()=>{})));
+ G.floods.clearLayers();FLOODS=[];
+ items.sort((a,b)=>b.severityLevel-a.severityLevel).forEach(w=>{const a=areaCache[w.floodAreaID];if(!a||a.lat==null)return;
+  const lv=w.severityLevel===1?4:w.severityLevel===2?3:2;FLOODS.push({...w,lat:a.lat,lon:a.lon,lv});
+  const m=L.circleMarker([a.lat,a.lon],{radius:lv===2?5:8,color:'#000',weight:1,fillColor:COL[lv],fillOpacity:.95}).bindPopup(`<h4>${esc(w.severity)}</h4><b>${esc(w.description)}</b><br><span class="m">${esc(w.floodArea?.county)} · ${esc(w.floodArea?.riverOrSea)}</span><p>${esc((w.message||'').slice(0,400))}${(w.message||'').length>400?'…':''}</p>Updated ${esc(fmtT(w.timeMessageChanged||w.timeRaised))}<br><a href="https://check-for-flooding.service.gov.uk/target-area/${esc(w.floodAreaID)}" target="_blank" rel="noopener">Full warning</a>`).addTo(G.floods);
+  if(lv>=3)pulse([a.lat,a.lon],lv,G.floods);
+  m.on('click',async()=>{hi.clearLayers();if(!a.poly)return;try{L.geoJSON(await getJ(a.poly),{style:{color:COL[lv],weight:2,fillOpacity:.25}}).addTo(hi)}catch(e){}})});
+ const sev=FLOODS.filter(f=>f.lv>=3).length;F.floods=sev;F.floodsL=`England flood warnings · ${FLOODS.length-sev} alerts`;
+ A.floods=FLOODS.filter(f=>f.lv>=3).map(f=>({lv:f.lv,title:`${f.severity}: ${f.description}`,sub:`${f.floodArea?.county||''} · Environment Agency`,lat:f.lat,lon:f.lon,t:+new Date(f.timeRaised),z:11}));
+ setS('floods','ok',`${FLOODS.length} active, ${sev} warnings`);drawAlerts();
+}
+
+/* ---------- weather warnings: DWD + Met Éireann ---------- */
+const DE={'Baden-Württemberg':[48.6,9.0],'Bayern':[48.9,11.4],'Berlin':[52.52,13.4],'Brandenburg':[52.4,13.0],'Bremen':[53.08,8.8],'Hamburg':[53.55,10.0],'Hessen':[50.6,9.0],'Mecklenburg-Vorpommern':[53.6,12.4],'Niedersachsen':[52.6,9.6],'Nordrhein-Westfalen':[51.45,7.5],'Rheinland-Pfalz':[49.9,7.4],'Saarland':[49.4,6.95],'Sachsen':[51.05,13.3],'Sachsen-Anhalt':[51.95,11.7],'Schleswig-Holstein':[54.2,9.8],'Thüringen':[50.9,11.0]};
+const DEV={FROST:'Frost','STRENGER FROST':'Severe frost',GLÄTTE:'Slippery roads',GLATTEIS:'Black ice',NEBEL:'Fog',WINDBÖEN:'Wind gusts',STURMBÖEN:'Storm gusts','SCHWERE STURMBÖEN':'Severe storm gusts',ORKANBÖEN:'Hurricane-force gusts',ORKANARTIGE:'Near-hurricane gusts',SCHNEEFALL:'Snowfall',SCHNEEVERWEHUNG:'Drifting snow',GEWITTER:'Thunderstorm',STARKREGEN:'Heavy rain',DAUERREGEN:'Persistent rain',TAUWETTER:'Thaw',HITZE:'Heat',HAGEL:'Hail'};
+const deName=e=>{for(const[k,v]of Object.entries(DEV))if(String(e).toUpperCase().startsWith(k))return v;return e};
+async function loadWarn(){
+ G.warn.clearLayers();A.warn=[];let n=0,ok=[];
+ try{const t=await getT('https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json');
+  const j=JSON.parse(t.slice(t.indexOf('(')+1,t.lastIndexOf(')')));const by={};
+  Object.values(j.warnings||{}).flat().forEach(w=>{if(w.end&&w.end<Date.now())return;(by[w.state]=by[w.state]||[]).push(w)});
+  for(const[st,ws]of Object.entries(by)){const ll=DE[st];if(!ll)continue;n+=ws.length;
+   const top=Math.min(4,Math.max(...ws.map(w=>w.level))+0),lv=top>=4?4:top>=3?3:2;const g={};ws.forEach(w=>{const k=deName(w.event);(g[k]=g[k]||new Set()).add(w.regionName)});
+   L.circleMarker(ll,{radius:11,color:'#000',weight:2,fillColor:COL[lv],fillOpacity:.9}).bindTooltip(String(ws.length),{permanent:true,direction:'center',className:'lbl'}).bindPopup(`<h4>${esc(st)} · ${ws.length} warnings</h4>`+Object.entries(g).map(([k,s])=>`<b>${esc(k)}</b>: <span class="m">${esc([...s].slice(0,5).join(', '))}${s.size>5?' +'+(s.size-5):''}</span>`).join('<br>')+`<br><a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">DWD warnings</a>`).addTo(G.warn);
+   if(lv>=3)A.warn.push({lv,title:`${LVN[lv]} weather warning · ${st}`,sub:Object.keys(g).join(', ')+' · DWD',lat:ll[0],lon:ll[1],z:7})}
+  ok.push('DWD');
+ }catch(e){}
+ try{const ie=await getJ('https://www.met.ie/Open_Data/json/warning_IRELAND.json');ok.push('Met Éireann');
+  const ws=(Array.isArray(ie)?ie:[]).filter(w=>!w.expiry||new Date(w.expiry)>Date.now());
+  if(ws.length){n+=ws.length;const lv=Math.max(...ws.map(w=>({red:4,orange:3,yellow:2}[String(w.level).toLowerCase()]||2)));
+   L.circleMarker([53.3,-8],{radius:13,color:'#000',weight:2,fillColor:COL[lv],fillOpacity:.9}).bindTooltip(String(ws.length),{permanent:true,direction:'center',className:'lbl'}).bindPopup(`<h4>Ireland · ${ws.length} warnings</h4>`+ws.map(w=>`<p style="margin:4px 0;border-left:4px solid ${COL[{red:4,orange:3,yellow:2}[String(w.level).toLowerCase()]||2]};padding-left:8px"><b>${esc(w.level)} ${esc(w.type)}</b> · ${esc(fmtT(w.onset))} to ${esc(fmtT(w.expiry))}<br><span class="m">${esc(w.headline||'')}</span></p>`).join('')+`<a href="https://www.met.ie/warnings" target="_blank" rel="noopener">Met Éireann</a>`).addTo(G.warn);
+   ws.forEach(w=>A.warn.push({lv:{red:4,orange:3,yellow:2}[String(w.level).toLowerCase()]||2,title:`${w.level} ${w.type} warning · Ireland`,sub:(w.headline||'')+' · Met Éireann',lat:53.3,lon:-8,z:6}))}
+ }catch(e){}
+ L.marker([54.4,-2.6],{icon:L.divIcon({className:'',html:'<a href="https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings" target="_blank" rel="noopener" style="display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:600 12px Inter,sans-serif;text-decoration:none">UK warnings: Met Office ↗</a>',iconSize:[0,0]})}).addTo(G.warn);
+ if(!ok.length)throw new Error('DWD and Met Éireann unreachable');
+ setS('warn',ok.length===2?'ok':'part',`${n} active · ${ok.join(', ')} · UK via Met Office link`);drawAlerts();
+}
+
+/* ---------- FCDO conflict and security ---------- */
+const REG=['albania','algeria','andorra','armenia','austria','azerbaijan','belarus','belgium','bosnia and herzegovina','bulgaria','croatia','cyprus','czech republic','czechia','denmark','egypt','estonia','finland','france','georgia','germany','greece','hungary','iceland','iran','iraq','ireland','israel','italy','jordan','kosovo','kuwait','latvia','lebanon','libya','lithuania','luxembourg','malta','moldova','montenegro','morocco','netherlands','north macedonia','norway','poland','portugal','romania','russia','saudi arabia','serbia','slovakia','slovenia','spain','sudan','sweden','switzerland','syria','the occupied palestinian territories','tunisia','turkey','türkiye','ukraine','yemen','kazakhstan','qatar','bahrain','united arab emirates'];
+const ATLAS={'bosnia and herzegovina':'bosnia and herz.','north macedonia':'macedonia','the occupied palestinian territories':'palestine','czech republic':'czechia','türkiye':'turkey','united arab emirates':'united arab emirates'};
+const ADV={4:'Advises against all travel',3:'Against all travel to parts, or all but essential travel',2:'Against all but essential travel to parts',1:'No areas advised against'};
+const advLevel=a=>{a=a||[];return a.includes('avoid_all_travel_to_whole_country')?4:(a.includes('avoid_all_travel_to_parts')||a.includes('avoid_all_but_essential_travel_to_whole_country'))?3:a.includes('avoid_all_but_essential_travel_to_parts')?2:1};
+let FC=[],shapes=null;
+async function loadFcdo(){
+ const idx=await getJ('https://www.gov.uk/api/content/foreign-travel-advice');
+ const kids=(idx.links?.children||[]).filter(c=>REG.includes((c.details?.country?.name||'').toLowerCase()));
+ const res=[];for(let i=0;i<kids.length;i+=8)await Promise.all(kids.slice(i,i+8).map(c=>getJ(c.api_url).then(d=>{
+  const parts=d.details?.parts||[],w=parts.find(p=>/warnings/i.test(p.slug))||parts[0];
+  const txt=(w?.body||'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').replace(/Your travel insurance[^.]*\./,'').trim();
+  res.push({name:d.details.country.name,slug:d.details.country.slug,lv:advLevel(d.details.alert_status),updated:d.details.updated_at||d.public_updated_at,change:d.details.change_description||'',summary:txt.slice(0,420)})}).catch(()=>{})));
+ FC=res;
+ if(!shapes){const w=await getJ('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json');shapes=topojson.feature(w,w.objects.countries).features;
+  const fix=r=>{if(r.some(c=>c[0]>150)&&r.some(c=>c[0]<-150))r.forEach(c=>{if(c[0]<0)c[0]+=360})};
+  shapes.forEach(f=>{const g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(poly=>poly.forEach(fix))})}
+ G.fcdo.clearLayers();
+ const byName=Object.fromEntries(FC.map(c=>[(ATLAS[c.name.toLowerCase()]||c.name.toLowerCase()),c]));
+ shapes.forEach(f=>{const c=byName[(f.properties.name||'').toLowerCase()];if(!c)return;
+  L.geoJSON(f,{style:{color:c.lv>1?COL[c.lv]:'rgba(120,200,220,.35)',weight:c.lv>2?2:1,fillColor:COL[c.lv],fillOpacity:c.lv>1?[0,0,.07,.11,.18][c.lv]:0,dashArray:c.lv===4?'':c.lv===3?'6 4':'2 4'}})
+   .bindPopup(`<h4>${esc(c.name)}</h4><span class="lvl" style="background:${COL[c.lv]}">FCDO</span>${esc(ADV[c.lv])}<p style="margin:6px 0">${esc(c.summary.slice(0,320))}…</p><span class="m">Latest update ${esc(fmtT(c.updated))}: ${esc(c.change)}</span><br><a href="https://www.gov.uk/foreign-travel-advice/${esc(c.slug)}" target="_blank" rel="noopener">Full FCDO advice</a>`).addTo(G.fcdo)});
+ FC.filter(c=>c.lv===4).forEach(c=>{const f=shapes.find(s=>(s.properties.name||'').toLowerCase()===(ATLAS[c.name.toLowerCase()]||c.name.toLowerCase()));if(f){const b=L.geoJSON(f).getBounds().getCenter();c.lat=b.lat;c.lon=b.lng;pulse(b,4,G.fcdo)}});
+ F.fcdo=FC.filter(c=>c.lv>=3).length;F.fcdoL=`Countries with FCDO “no travel” areas`;
+ A.fcdo=FC.filter(c=>c.lv===4||(c.lv>=3&&Date.now()-new Date(c.updated)<3*864e5)).map(c=>({lv:c.lv,title:`${c.lv===4?'All travel advised against':'Security update'} · ${c.name}`,sub:`FCDO · ${c.change.slice(0,90)} · ${ago(c.updated)}`,lat:c.lat,lon:c.lon,t:+new Date(c.updated),z:5}));
+ const list=lv=>FC.filter(c=>c.lv===lv).sort((a,b)=>a.name.localeCompare(b.name));
+ const recent=[...FC].sort((a,b)=>new Date(b.updated)-new Date(a.updated)).slice(0,8);
+ $('fcdo').innerHTML=[4,3,2].map(lv=>`<div class="card hud"><h3><span class="lvl" style="background:${COL[lv]}">${LVN[lv]}</span>${esc(ADV[lv])}</h3>${list(lv).length?'<ul>'+list(lv).map(c=>`<li><a href="https://www.gov.uk/foreign-travel-advice/${esc(c.slug)}" target="_blank" rel="noopener">${esc(c.name)}</a></li>`).join('')+'</ul>':'<p class="m">None</p>'}</div>`).join('')+`<div class="card hud" style="grid-column:1/-1"><h3>Latest FCDO updates</h3><ul>${recent.map(c=>`<li><b style="color:${COL[c.lv]}">${esc(c.name)}</b> · ${esc(ago(c.updated))}: ${esc(c.change)}</li>`).join('')}</ul></div>`;
+ setS('fcdo','ok',`${FC.length} countries checked`);drawAlerts();
+}
+
+/* ---------- cities: weather + air ---------- */
+const CITIES=[['London',51.507,-0.128],['Birmingham',52.486,-1.89],['Manchester',53.481,-2.243],['Leeds',53.8,-1.549],['Newcastle',54.978,-1.617],['Stoke-on-Trent',53.003,-2.18],['Norwich',52.63,1.297],['Bristol',51.454,-2.588],['Southampton',50.909,-1.404],['Plymouth',50.375,-4.143],['Cardiff',51.481,-3.179],['Belfast',54.597,-5.93],['Glasgow',55.864,-4.252],['Edinburgh',55.953,-3.189],['Aberdeen',57.149,-2.094],['Inverness',57.478,-4.224],['Lerwick',60.155,-1.145],['Dublin',53.35,-6.26],['Cork',51.898,-8.475],['Galway',53.27,-9.05],['Paris',48.857,2.352],['Brest',48.39,-4.49],['Bordeaux',44.838,-0.579],['Lyon',45.764,4.836],['Marseille',43.297,5.37],['Brussels',50.85,4.352],['Amsterdam',52.37,4.895],['Luxembourg',49.61,6.13],['Berlin',52.52,13.405],['Hamburg',53.551,9.994],['Frankfurt',50.11,8.682],['Munich',48.137,11.576],['Zurich',47.377,8.54],['Vienna',48.208,16.373],['Prague',50.075,14.438],['Copenhagen',55.676,12.568],['Oslo',59.914,10.752],['Bergen',60.39,5.32],['Tromsø',69.65,18.96],['Stockholm',59.329,18.069],['Helsinki',60.17,24.938],['Reykjavík',64.146,-21.942],['Madrid',40.417,-3.704],['Barcelona',41.385,2.173],['Seville',37.389,-5.984],['Valencia',39.47,-0.376],['Lisbon',38.722,-9.139],['Porto',41.158,-8.629],['Rome',41.903,12.496],['Milan',45.464,9.19],['Naples',40.852,14.268],['Palermo',38.116,13.361],['Warsaw',52.23,21.012],['Kraków',50.06,19.94],['Budapest',47.498,19.04],['Zagreb',45.815,15.982],['Ljubljana',46.056,14.506],['Belgrade',44.787,20.457],['Bucharest',44.427,26.103],['Sofia',42.698,23.322],['Athens',37.984,23.728],['Thessaloniki',40.64,22.94],['Tallinn',59.437,24.754],['Riga',56.95,24.105],['Vilnius',54.687,25.28],['Kyiv',50.45,30.523],['Istanbul',41.008,28.978],['Valletta',35.899,14.514],['Nicosia',35.185,33.382],['Palma',39.57,2.65]];
+const lats=CITIES.map(c=>c[1]).join(','),lons=CITIES.map(c=>c[2]).join(',');
+const tCol=t=>t<=-10?'#5b6cff':t<=0?'#6fa8ff':t<=10?'#4fe0e6':t<=20?'#8dffb0':t<=28?'#ffe14d':t<=34?'#ffa020':'#ff3b4e';
+const pill=(ll,txt,bg,pop,g)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div style="background:${bg};color:#111;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.4);white-space:nowrap;transform:translate(-50%,-50%);display:inline-block">${esc(txt)}</div>`,iconSize:[0,0]})}).bindPopup(pop).addTo(g);
+const WMO={0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Heavy showers',82:'Violent showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm, hail',99:'Thunderstorm, hail'};
+async function loadWx(){
+ const j=await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,wind_gusts_10m,weather_code&wind_speed_unit=mph`);
+ const arr=Array.isArray(j)?j:[j];G.temp.clearLayers();G.gust.clearLayers();A.wx=[];
+ arr.forEach((r,i)=>{const[n,la,lo]=CITIES[i],c=r.current;if(!c)return;const g=c.wind_gusts_10m;
+  const pop=`<h4>${esc(n)}</h4>${esc(Math.round(c.temperature_2m))}°C · ${esc(WMO[c.weather_code]||'')}<br>Gusts ${esc(Math.round(g))} mph`;
+  pill([la,lo],Math.round(c.temperature_2m)+'°',tCol(c.temperature_2m),pop,G.temp);
+  pill([la,lo],Math.round(g)+' mph',g>=70?'#ff3b4e':g>=50?'#ffa020':g>=35?'#ffe14d':'#4fe0e6',pop,G.gust);
+  if(g>=55)A.wx.push({lv:g>=70?3:2,title:`Gusts ${Math.round(g)} mph · ${n}`,sub:'Open-Meteo current conditions',lat:la,lon:lo,z:8});
+  if(c.temperature_2m>=35)A.wx.push({lv:3,title:`${Math.round(c.temperature_2m)}°C · ${n}`,sub:'Extreme heat',lat:la,lon:lo,z:8})});
+ setS('wx','ok',`${arr.length} cities`);drawAlerts();
+}
+const aqBand=v=>v<=20?['Good','#39ff9c']:v<=40?['Fair','#8dffb0']:v<=60?['Moderate','#ffe14d']:v<=80?['Poor','#ffa020']:v<=100?['Very poor','#ff3b4e']:['Extremely poor','#ff2bd6'];
+const polBand=v=>v<10?['Low','#39ff9c']:v<50?['Moderate','#ffe14d']:v<200?['High','#ffa020']:['Very high','#ff3b4e'];
+const POLL=[['grass_pollen','Grass'],['birch_pollen','Birch'],['alder_pollen','Alder'],['olive_pollen','Olive'],['ragweed_pollen','Ragweed'],['mugwort_pollen','Mugwort']];
+async function loadAq(){
+ const j=await getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&current=european_aqi,pm2_5,nitrogen_dioxide,ozone,${POLL.map(p=>p[0]).join(',')}`);
+ const arr=Array.isArray(j)?j:[j];G.aq.clearLayers();G.pollen.clearLayers();let worst=null;
+ arr.forEach((r,i)=>{const[n,la,lo]=CITIES[i],c=r.current;if(!c||c.european_aqi==null)return;const[b,col]=aqBand(c.european_aqi);
+  if(!worst||c.european_aqi>worst.v)worst={v:c.european_aqi,n};
+  pill([la,lo],Math.round(c.european_aqi),col,`<h4>${esc(n)} air quality</h4>European AQI ${esc(Math.round(c.european_aqi))} (${esc(b)})<br>PM2.5 ${esc(c.pm2_5?.toFixed(1))} µg/m³ · NO₂ ${esc(Math.round(c.nitrogen_dioxide))} · O₃ ${esc(Math.round(c.ozone))}`,G.aq);
+  const ps=POLL.map(([k,l])=>[l,c[k]||0]).sort((a,b)=>b[1]-a[1]),[pb,pc]=polBand(ps[0][1]);
+  pill([la,lo],pb,pc,`<h4>${esc(n)} pollen</h4>${ps.filter(p=>p[1]>0).map(p=>`${esc(p[0])}: ${esc(Math.round(p[1]))} grains/m³`).join('<br>')||'Negligible'}`,G.pollen)});
+ if(worst){F.aqw=Math.round(worst.v);F.aqwL=`Worst air · ${worst.n} (${aqBand(worst.v)[0]})`}
+ setS('aq','ok',`${arr.length} cities`);drawFigs();
+}
+
+/* ---------- GDACS ---------- */
+async function loadGdacs(){
+ const j=await getJ('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=EQ;TC;FL;VO;DR;WF');
+ const NM={EQ:'Earthquake',TC:'Tropical cyclone',FL:'Flood',VO:'Volcano',DR:'Drought',WF:'Wildfire'},LV={Red:4,Orange:3,Green:1};
+ G.gdacs.clearLayers();A.gdacs=[];let n=0;
+ (j.features||[]).forEach(f=>{if(f.geometry?.type!=='Point')return;const[lo,la]=f.geometry.coordinates;if(la<28||la>72||lo<-32||lo>55)return;
+  const p=f.properties,lv=LV[p.alertlevel]||1;n++;
+  L.circleMarker([la,lo],{radius:10,color:'#fff',weight:2,fillColor:COL[lv],fillOpacity:.85,dashArray:'3 3'}).bindPopup(`<h4>${esc(NM[p.eventtype]||p.eventtype)} · ${esc(p.country||'')}</h4>${esc(p.htmldescription||p.description||p.name)}<br>${esc(p.alertlevel)} alert · from ${esc(fmtT(p.fromdate))}<br><a href="${esc(p.url?.report||'https://www.gdacs.org')}" target="_blank" rel="noopener">GDACS report</a>`).addTo(G.gdacs);
+  if(lv>=3){pulse([la,lo],lv,G.gdacs);A.gdacs.push({lv,title:`${NM[p.eventtype]||p.eventtype} · ${p.country||p.name}`,sub:`GDACS ${p.alertlevel} alert`,lat:la,lon:lo,z:6,t:+new Date(p.fromdate)})}});
+ setS('gdacs','ok',`${n} events in region`);drawAlerts();
+}
+
+/* ---------- space weather ---------- */
+let SPACE=null;
+async function loadSpace(){
+ const rows=j=>(Array.isArray(j)?(Array.isArray(j[0])?j.slice(1).map(r=>({t:r[0],kp:+r[1],o:r[2]})):j.map(r=>({t:r.time_tag,kp:+(r.Kp??r.kp),o:r.observed}))):[]).filter(r=>!isNaN(r.kp));
+ const obs=rows(await getJ('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json'));
+ let fc=[];try{fc=rows(await getJ('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json')).filter(r=>{const t=new Date(r.t+'Z');return t>Date.now()&&t<Date.now()+864e5})}catch(e){}
+ const now=obs.at(-1)?.kp??0,max=Math.max(now,...fc.map(r=>r.kp));
+ const where=k=>k>=8?'most of the UK and northern Europe':k>=7?'much of the UK, Ireland, north Germany and Poland':k>=6?'northern England, Scotland, Northern Ireland and Denmark':k>=5?'Scotland, Northern Ireland and southern Scandinavia':'Iceland and northern Scandinavia only';
+ SPACE={now,max,where:where(max)};F.kp=now.toFixed(1);F.kpL=`Kp now · 24 h peak ${max.toFixed(1)}`;
+ A.space=max>=5?[{lv:max>=7?3:2,title:`Geomagnetic storm · Kp up to ${max.toFixed(1)}`,sub:`Aurora possible from ${where(max)}`,lat:62,lon:0,z:4}]:[];
+ setS('space','ok',`Kp ${now.toFixed(1)}, aurora from ${where(max)}`);drawAlerts();
+}
+
+/* ---------- UKPN power ---------- */
+async function loadPower(){
+ const j=await getJ('https://ukpowernetworks.opendatasoft.com/api/explore/v2.1/catalog/datasets/ukpn-live-faults/records?limit=100');
+ G.power.clearLayers();let n=0,cust=0;
+ (j.results||[]).forEach(r=>{const p=r.geopoint;if(!p)return;n++;cust+=+r.nocustomeraffected||0;const planned=/plan/i.test(r.powercuttype);
+  L.circleMarker([p.lat,p.lon],{radius:6,color:'#000',weight:1,fillColor:planned?'#7d8bff':'#c08bff',fillOpacity:.95}).bindPopup(`<h4>${esc(r.powercuttype||'Power cut')} · ${esc(r.postcodesaffected||'')}</h4>${esc(r.incidentcategorycustomerfriendlydescription||r.mainmessage||'')}<br>Customers affected: ${esc(r.nocustomeraffected??'?')}<br>Estimated restoration: ${esc(fmtT(r.estimatedrestorationdate)||'to be confirmed')}<br><span class="m">Ref ${esc(r.incidentreference)}</span><br><a href="https://www.ukpowernetworks.co.uk/power-cut/map" target="_blank" rel="noopener">UKPN map</a>`).addTo(G.power)});
+ setS('power','ok',`${n} incidents, ${cust} customers off`);
+}
+
+/* ---------- MeshCore nodes ---------- */
+let MESH=[];const meshRend=L.canvas({padding:.3});const MT={1:'Companion',2:'Repeater',3:'Room server',4:'Sensor'};
+async function loadMesh(){
+ const j=await getJ('https://sonnysrage.github.io/mesh-live-map/data/nodes-uk.json');const now=Date.now();
+ MESH=(j.nodes||[]).map(([n,t,la,lo,ts])=>({n,t,lat:la,lon:lo,ts:ts*1000})).filter(m=>isFinite(m.lat)&&isFinite(m.lon));
+ G.meshR.clearLayers();G.meshC.clearLayers();
+ MESH.forEach(m=>{const age=now-m.ts,col=age<864e5?'#2dd4bf':age<7*864e5?'#1f8f84':'#5b6672';
+  L.circleMarker([m.lat,m.lon],{renderer:meshRend,radius:m.t===2?4:3,color:col,weight:1,fillColor:col,fillOpacity:age<864e5?.85:.45})
+   .bindPopup(`<h4>${esc(m.n)}</h4>${esc(MT[m.t]||'Node')} · last heard ${esc(ago(m.ts))}<br><span class="m">${m.lat.toFixed(4)}, ${m.lon.toFixed(4)}</span>`).addTo(m.t===2?G.meshR:G.meshC)});
+ const d24=MESH.filter(m=>now-m.ts<864e5).length,d7=MESH.filter(m=>now-m.ts<7*864e5).length,tot=MESH.length;
+ F.mesh=d24;F.meshL=`MeshCore nodes heard (24 h) of ${tot}`;
+ const byT=[2,1,3,4].map(t=>[MT[t],MESH.filter(m=>m.t===t).length]);
+ const areas=CITIES.slice(0,20).map(([n,la,lo])=>[n,MESH.filter(m=>km(la,lo,m.lat,m.lon)<=25).length]).sort((a,b)=>b[1]-a[1]).slice(0,7),amax=Math.max(1,...areas.map(a=>a[1]));
+ const row=(l,v,max,c)=>`<div class="bar"><span>${esc(l)}</span><div><i style="width:${(v/max*100).toFixed(1)}%;background:${c}"></i></div><span class="num">${v}</span></div>`;
+ $('meshs').innerHTML=`<div class="card hud"><h3>Nodes on the map</h3><div class="big">${tot.toLocaleString('en-GB')}</div>${byT.map(([l,v])=>row(l,v,tot,'#2dd4bf')).join('')}</div>`+
+  `<div class="card hud"><h3>Last heard</h3><div class="big">${d24.toLocaleString('en-GB')}</div><p class="m">heard in the last 24 hours</p>${row('Within 24 h',d24,tot,'#2dd4bf')}${row('Within 7 days',d7,tot,'#1f8f84')}${row('Older',tot-d7,tot,'#5b6672')}</div>`+
+  `<div class="card hud"><h3>Busiest areas · within 25 km</h3>${areas.map(([n,v])=>row(n,v,amax,'var(--c1)')).join('')}</div>`+
+  `<div class="card hud"><h3>Maps</h3><p><a href="https://sonnysrage.github.io/mesh-live-map/" target="_blank" rel="noopener">Your live mesh map ↗</a></p><p><a href="https://map.meshcore.io" target="_blank" rel="noopener">Official MeshCore map ↗</a></p><p class="m">Data feed updated ${esc(ago(j.updated))}.</p></div>`;
+ const stale=Date.now()-new Date(j.updated)>3*36e5;
+ setS('mesh',stale?'part':'ok',`${tot} nodes · feed updated ${ago(j.updated)}${stale?' (the GitHub Action may have stopped)':''}`);drawFigs();
+}
+
+/* ---------- animated radar ---------- */
+let radarFrames=[],rf=0,rTimer=null;
+async function loadRadar(){
+ const j=await getJ('https://api.rainviewer.com/public/weather-maps.json');const past=j.radar.past.slice(-8);
+ G.radar.clearLayers();radarFrames=past.map(f=>L.tileLayer(`${j.host}${f.path}/256/{z}/{x}/{y}/4/1_1.png`,{opacity:0,maxNativeZoom:7,maxZoom:18,attribution:'Radar © RainViewer'}).addTo(G.radar));
+ radarFrames.forEach(l=>l.getContainer&&l.on('add',()=>{}));
+ clearInterval(rTimer);rf=radarFrames.length-1;radarFrames[rf].setOpacity(.75);
+ if(!reduce)rTimer=setInterval(()=>{if(!map.hasLayer(G.radar))return;radarFrames[rf].setOpacity(0);rf=(rf+1)%radarFrames.length;radarFrames[rf].setOpacity(rf===radarFrames.length-1?.8:.6)},700);
+ setS('radar','ok','last '+past.length+' frames to '+new Date(past.at(-1).time*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));
+}
+
+/* ---------- volcanoes ---------- */
+[['Etna','Sicily, Italy',37.75,14.99,'https://www.ct.ingv.it/'],['Stromboli','Aeolian Islands, Italy',38.79,15.21,'https://www.ct.ingv.it/'],['Campi Flegrei','Naples, Italy',40.83,14.14,'https://www.ov.ingv.it/'],['Vesuvius','Naples, Italy',40.82,14.43,'https://www.ov.ingv.it/'],['Vulcano','Aeolian Islands, Italy',38.4,14.96,'https://www.ct.ingv.it/'],['Santorini','Greece',36.4,25.4,'https://www.ismosav.gr/'],['Reykjanes (Sundhnúkur)','Iceland',63.88,-22.43,'https://en.vedur.is/'],['Grímsvötn','Iceland',64.42,-17.33,'https://en.vedur.is/'],['Katla','Iceland',63.63,-19.05,'https://en.vedur.is/'],['Hekla','Iceland',63.98,-19.67,'https://en.vedur.is/'],['Cumbre Vieja','La Palma',28.57,-17.84,'https://www.ign.es/'],['Teide','Tenerife',28.27,-16.64,'https://www.ign.es/']].forEach(([n,w,la,lo,u])=>L.marker([la,lo],{icon:L.divIcon({className:'',html:'<div style="transform:translate(-50%,-60%);color:#e5484d;font-size:16px">▲</div>',iconSize:[0,0]})}).bindPopup(`<h4>${esc(n)}</h4>${esc(w)}<br><span class="m">Reference only. Check the observatory for current status.</span><br><a href="${u}" target="_blank" rel="noopener">Observatory</a>`).addTo(G.volc));
+setS('volc','ok','12 volcanoes');
+
+/* ---------- holo globe ---------- */
+const cv=$('globe'),cx=cv.getContext('2d');let land=null,cols={};
+function readCols(){const s=getComputedStyle(document.documentElement);const g=v=>s.getPropertyValue(v).trim();cols={c1:g('--c1'),c3:g('--c3'),p2:g('--panel2'),line:g('--line'),mute:g('--mute'),land:pal.value==='light'?'#e3e3e1':pal.value==='warm'?'#3a352e':'#323336'}}readCols();
+getJ('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(w=>land=topojson.feature(w,w.objects.land)).catch(()=>{});
+const proj=d3.geoOrthographic().scale(205).translate([230,230]).clipAngle(90),path=d3.geoPath(proj,cx),grat=d3.geoGraticule10();
+let rot=-10,t0=performance.now();
+function frame(now){
+ const dt=now-t0;t0=now;if(!reduce)rot+=dt*0.003;proj.rotate([-(Math.sin(rot/40)*35+8),-42,0]);
+ cx.clearRect(0,0,460,460);
+ cx.beginPath();path({type:'Sphere'});cx.fillStyle=cols.p2;cx.fill();cx.lineWidth=1.5;cx.strokeStyle=cols.line;cx.stroke();
+ cx.globalAlpha=.6;cx.beginPath();path(grat);cx.lineWidth=1;cx.strokeStyle=cols.line;cx.stroke();cx.globalAlpha=1;
+ if(land){cx.beginPath();path(land);cx.fillStyle=cols.land;cx.fill();cx.lineWidth=1;cx.strokeStyle=cols.mute;cx.globalAlpha=.5;cx.stroke();cx.globalAlpha=1}
+ const ph=(now/1300)%1;cx.globalAlpha=1;
+ ALL.forEach(a=>{if(a.lat==null)return;const p=proj([a.lon,a.lat]);if(!p)return;const d=d3.geoDistance([a.lon,a.lat],proj.invert([230,230]));if(d>1.5)return;
+  cx.fillStyle=COL[a.lv];cx.beginPath();cx.arc(p[0],p[1],4,0,7);cx.fill();
+  if(a.lv>=3){cx.strokeStyle=COL[a.lv];cx.globalAlpha=1-ph;cx.lineWidth=2;cx.beginPath();cx.arc(p[0],p[1],4+ph*12,0,7);cx.stroke();cx.globalAlpha=1}});
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- scheduler ---------- */
+const run=(id,fn)=>fn().catch(e=>{console.warn(id,e);if(S[id].ok){setS(id,'part','latest refresh failed, showing data from '+S[id].ok.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}));return}setS(id,'err',e.name==='AbortError'?'timed out':/fetch/i.test(e.message)?'refused or offline':e.message)});
+[['quakes',loadQuakes,120],['floods',loadFloods,300],['warn',loadWarn,600],['fcdo',loadFcdo,21600],['wx',loadWx,1800],['aq',loadAq,3600],['gdacs',loadGdacs,900],['space',loadSpace,900],['power',loadPower,300],['mesh',loadMesh,1800],['radar',()=>map.hasLayer(G.radar)?loadRadar():Promise.resolve(setS('radar','part','switch the layer on to load')),300]]
+ .forEach(([id,fn,sec])=>{run(id,fn);setInterval(()=>{if(!document.hidden)run(id,fn)},sec*1000)});
+drawStatus();drawLayers();drawFigs();
+
+/* ---------- local briefing ---------- */
+const brief=$('brief');
+async function briefAt(lat,lon,label,cc){
+ brief.innerHTML='<div class="card hud"><p class="m">Loading briefing…</p></div>';
+ map.flyTo([lat,lon],9);hi.clearLayers();pulse([lat,lon],2,hi);L.circle([lat,lon],{radius:25000,color:cols.c1,weight:1,fill:false,dashArray:'4 4'}).addTo(hi);
+ const cards=[];
+ try{const w=await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,wind_gusts_10m&daily=sunrise,sunset&forecast_hours=24&wind_speed_unit=mph&timezone=auto`);
+  const c=w.current,h=w.hourly,mx=a=>Math.round(Math.max(...a)),mn=a=>Math.round(Math.min(...a));
+  cards.push(`<div class="card hud"><h3>Now · ${esc(label)}</h3><div class="big">${esc(Math.round(c.temperature_2m))}°C</div><p>${esc(WMO[c.weather_code]||'')}, feels like ${esc(Math.round(c.apparent_temperature))}°C</p><p>Wind ${esc(Math.round(c.wind_speed_10m))} mph, gusts ${esc(Math.round(c.wind_gusts_10m))} mph</p><p class="m">Sunrise ${esc(w.daily.sunrise[0].slice(11))} · sunset ${esc(w.daily.sunset[0].slice(11))}</p></div>`);
+  cards.push(`<div class="card hud"><h3>Next 24 hours</h3><p>${esc(mn(h.temperature_2m))}°C to ${esc(mx(h.temperature_2m))}°C</p><p>Peak chance of rain ${esc(mx(h.precipitation_probability))}%</p><p>Strongest gust ${esc(mx(h.wind_gusts_10m))} mph${mx(h.wind_gusts_10m)>=50?' · <b style="color:var(--orange)">secure loose items</b>':''}</p>${mn(h.temperature_2m)<=0?'<p style="color:var(--c3)">Frost or ice likely</p>':''}</div>`);
+ }catch(e){cards.push('<div class="card hud"><h3>Weather</h3><p class="m">Forecast unavailable.</p></div>')}
+ try{const a=(await getJ(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,pm2_5,${POLL.map(p=>p[0]).join(',')}`)).current;
+  const[b,col]=aqBand(a.european_aqi),ps=POLL.map(([k,l])=>[l,a[k]||0]).filter(p=>p[1]>0).sort((x,y)=>y[1]-x[1]);
+  cards.push(`<div class="card hud"><h3>Air and pollen</h3><div class="big" style="color:${col}">${esc(Math.round(a.european_aqi))}</div><p>European AQI: ${esc(b)} · PM2.5 ${esc(a.pm2_5?.toFixed(1))} µg/m³</p><p>${ps.length?'Pollen: '+ps.slice(0,3).map(p=>`${esc(p[0])} ${esc(polBand(p[1])[0].toLowerCase())}`).join(', '):'Pollen negligible'}</p></div>`)}catch(e){}
+ const fl=FLOODS.map(f=>({...f,d:km(lat,lon,f.lat,f.lon)})).filter(f=>f.d<=25).sort((a,b)=>b.lv-a.lv||a.d-b.d);
+ if(cc==='gb'||fl.length)cards.push(`<div class="card hud"><h3>Flood warnings within 25 km</h3>${fl.length?'<ul>'+fl.slice(0,6).map(f=>`<li><b style="color:${COL[f.lv]}">${esc(f.severity)}</b>: ${esc(f.description)} (${Math.round(f.d)} km)</li>`).join('')+'</ul>':'<p>None from the Environment Agency.</p>'}<p class="m">England only. Weather warnings: <a href="https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings" target="_blank" rel="noopener">Met Office</a></p></div>`);
+ const qs=QUAKES.map(q=>({...q,d:km(lat,lon,q.lat,q.lon)})).filter(q=>q.d<=300).sort((a,b)=>b.mag-a.mag);
+ cards.push(`<div class="card hud"><h3>Earthquakes within 300 km · 7 days</h3>${qs.length?'<ul>'+qs.slice(0,5).map(q=>`<li>M${q.mag.toFixed(1)}, ${esc(q.place)}, ${Math.round(q.d)} km, ${esc(ago(q.t))}</li>`).join('')+'</ul>':'<p>No earthquakes recorded.</p>'}</div>`);
+ if(MESH.length){const near=MESH.filter(m=>m.t===2).map(m=>({...m,d:km(lat,lon,m.lat,m.lon)})).filter(m=>m.d<=30).sort((a,b)=>a.d-b.d);
+  cards.push(`<div class="card hud"><h3>MeshCore repeaters within 30 km</h3><div class="big">${near.length}</div>${near.length?'<ul>'+near.slice(0,5).map(m=>`<li>${esc(m.n)} · ${m.d.toFixed(1)} km · heard ${esc(ago(m.ts))}</li>`).join('')+'</ul>':'<p>None nearby with a public location.</p>'}</div>`)}
+ if(SPACE)cards.push(`<div class="card hud"><h3>Aurora watch</h3><div class="big">Kp ${esc(SPACE.max.toFixed(1))}</div><p>24-hour peak. At this level an aurora may be visible from ${esc(SPACE.where)}.</p></div>`);
+ brief.innerHTML=cards.join('');$('local').scrollIntoView({behavior:reduce?'auto':'smooth'});
+}
+$('find').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+ try{
+  if(/^[A-Z]{1,2}\d[A-Z\d]?\s*(\d[A-Z]{2})?$/i.test(q)){const full=/\d[A-Z]{2}$/i.test(q.replace(/\s/g,''))&&q.replace(/\s/g,'').length>4;
+   const r=await getJ(full?'https://api.postcodes.io/postcodes/'+encodeURIComponent(q):'https://api.postcodes.io/outcodes/'+encodeURIComponent(q.replace(/\s/g,'')));
+   const p=r.result;return briefAt(p.latitude,p.longitude,(p.postcode||p.outcode)+(p.admin_district?(', '+[].concat(p.admin_district)[0]):''),'gb')}
+  const r=await getJ('https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&name='+encodeURIComponent(q));
+  const res=(r.results||[]).sort((a,b)=>((b.country_code==='GB')-(a.country_code==='GB'))||((b.population||0)-(a.population||0)))[0];
+  if(!res){brief.innerHTML='<div class="card hud"><p>Couldn’t find that place. Try a town name or postcode.</p></div>';return}
+  briefAt(res.latitude,res.longitude,res.name+(res.admin1?', '+res.admin1:''),(res.country_code||'').toLowerCase());
+ }catch(err){brief.innerHTML='<div class="card hud"><p>Place search is unavailable right now.</p></div>'}
+});
+$('loc').addEventListener('click',()=>{if(!navigator.geolocation){brief.innerHTML='<div class="card hud"><p>Your browser can’t share location here. Search instead.</p></div>';return}
+ navigator.geolocation.getCurrentPosition(async p=>{const{latitude:la,longitude:lo}=p.coords;let name='your location',cc='';
+  try{const r=await getJ(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${la}&longitude=${lo}&localityLanguage=en`);name=r.city||r.locality||name;cc=(r.countryCode||'').toLowerCase()}catch(e){}
+  briefAt(la,lo,name,cc)},()=>{brief.innerHTML='<div class="card hud"><p>Location was not shared. Search for a place instead.</p></div>'},{timeout:10000})});
+}
+</script>
+</body>
+</html>
